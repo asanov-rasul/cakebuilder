@@ -3,8 +3,8 @@
 // instead of generic clip-art. One small offscreen renderer is shared;
 // pictures are made one at a time between frames and cached for the visit.
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildCakeModel, disposeObject } from './cakeScene';
+import { createStudioEnvironment } from './studio';
 
 const SIZE = 200;
 const FOV = 30;
@@ -21,14 +21,12 @@ function setup() {
     renderer.setPixelRatio(1);
     renderer.setSize(SIZE, SIZE, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.95;
+    renderer.toneMapping = THREE.AgXToneMapping;
+    renderer.toneMappingExposure = 1.12;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const scene = new THREE.Scene();
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
-    pmrem.dispose();
+    scene.environment = createStudioEnvironment(renderer);
     scene.add(new THREE.HemisphereLight(0xfff4e6, 0x5a3a2c, 0.4));
     const key = new THREE.DirectionalLight(0xfff1dc, 2.2);
     key.position.set(1.5, 4.4, 2.4);
