@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "main": "src/index.js",
   "scripts": {
-    "start": "node src/index.js",
+    "start": "node src/migrate.js && node src/index.js",
+    "start:server": "node src/index.js",
     "dev": "nodemon src/index.js",
     "migrate": "node src/migrate.js",
     "create-admin": "node scripts/create-admin.js",

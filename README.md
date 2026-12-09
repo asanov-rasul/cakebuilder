@@ -102,7 +102,9 @@ npm run dev
 Schema changes go into a new numbered file in `backend/migrations/`
 (e.g. `003_add_indexes.sql`); never edit a migration that was already applied.
 
-**Production:** run `npm run migrate` on every deploy before starting the API.
+**Production:** `npm start` applies pending migrations, then starts the API
+(`npm run start:server` starts it without migrating). If a migration fails
+the API does not start, so a deploy never runs new code on an old schema.
 Set `TRUST_PROXY` to the number of proxies in front of the API (usually `1`)
 so rate limits see real client IPs.
 
@@ -132,7 +134,10 @@ and the frontend build on every push and pull request.
 
 ### 4. Deploy notes
 
-- **API:** run `npm run migrate` before starting a new version; set
+- **API (Render):** Root Directory `backend`, Build Command `npm ci`,
+  Start Command `npm start` (migrates, then starts). Back up the database
+  before deploying a version that adds migrations. `JWT_SECRET` must be 32+
+  random characters in production, otherwise the API refuses to start. Set
   `JWT_SECRET`, `DATABASE_URL`, `CORS_ORIGINS`, `TRUST_PROXY`.
 - **Frontend (Vercel):** the project's Root Directory must be `frontend`.
   `frontend/vercel.json` sets the Vite build, the SPA fallback and security
