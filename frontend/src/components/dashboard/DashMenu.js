@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom';
 import { shopAPI } from '../../utils/api';
 import { toast } from 'react-hot-toast';
 import { useLang } from '../../i18n';
+import Icon from '../Icon';
 import { presetKey } from '../cake-builder/menuPresets';
 import styles from './DashMenu.module.css';
 
@@ -250,7 +251,7 @@ function MenuSection({ sectionKey, label, icon, addLabel, hasColor, items, onAdd
                     title={item.is_active ? M.deactivate : M.activate}
                     aria-label={`${item.is_active ? M.deactivate : M.activate}: ${item.name}`}
                     aria-pressed={item.is_active}>
-                    {item.is_active ? '✓' : '○'}
+                    {item.is_active ? <Icon name="check" size={15} strokeWidth={2.4} /> : '○'}
                   </button>
                   <button className={styles.editBtn} title={M.edit} aria-label={`${M.edit}: ${item.name}`} onClick={() => {
                     setEditingId(item.id);
@@ -260,10 +261,10 @@ function MenuSection({ sectionKey, label, icon, addLabel, hasColor, items, onAdd
                       price: item.price,
                       color: item.color || '#d09a60',
                     });
-                  }}>✏️</button>
+                  }}><Icon name="edit" size={16} /></button>
                   <button className={styles.deleteBtn} title={M.remove} aria-label={`${M.remove}: ${item.name}`}
                     onClick={() => { if (window.confirm(M.deleteConfirm)) onDelete(sectionKey, item.id); }}>
-                    🗑️
+                    <Icon name="trash" size={16} />
                   </button>
                 </div>
               </div>

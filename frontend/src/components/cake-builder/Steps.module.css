@@ -38,7 +38,7 @@
 
 .cardThumb {
   position: relative;
-  width: 72px; height: 72px; flex-shrink: 0;
+  width: 84px; height: 84px; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
   border-radius: 50%;
   background: radial-gradient(circle at 50% 40%, var(--stage-1), var(--cream-100));
@@ -46,7 +46,9 @@
 }
 /* Owner-chosen 3D colour shown as a ring around the picture. */
 .optionCard[style*="--swatch"] .cardThumb { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--swatch); }
-.cardThumb img { width: 64px; height: 64px; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(var(--shadow-rgb), .18)); }
+.cardThumb img.flat { width: 64px; height: 64px; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(var(--shadow-rgb), .18)); }
+.cardThumb img.render3d { width: 92px; height: 92px; object-fit: contain; animation: thumbIn .45s var(--ease-out); }
+@keyframes thumbIn { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
 .cardEmoji { font-size: 34px; line-height: 1; }
 .cardLabel { font-size: 14px; font-weight: 700; line-height: 1.25; color: var(--chocolate); }
 .cardSublabel { font-size: 12px; font-weight: 500; color: var(--gray-500); font-variant-numeric: tabular-nums; }
@@ -75,3 +77,6 @@
 /* Text step */
 .textStep { display: flex; flex-direction: column; }
 .charCount { font-size: 11px; color: var(--gray-400); text-align: right; display: block; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+/* Close-up of the cake top: a round "window" with a soft rim. */
+.cardThumb img.closeUp { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; box-shadow: inset 0 0 0 1px rgba(0,0,0,.05), var(--shadow-sm); }

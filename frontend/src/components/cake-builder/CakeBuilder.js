@@ -3,6 +3,7 @@ import useCakeStore from '../../store/cakeStore';
 import { StepShape, StepSize, StepFilling, StepCream, StepDecorations, StepText } from './Steps';
 import { useLang } from '../../i18n';
 import ErrorBoundary from '../ErrorBoundary';
+import Icon from '../Icon';
 import useAnimatedNumber from '../../utils/useAnimatedNumber';
 import { presetImage } from './menuPresets';
 import cakeImg from '../../assets/cake-2kg.png';
@@ -30,7 +31,7 @@ function Preview2D() {
 // Button texts carry arrows/emoji for older screens; the bar draws its own.
 const plain = (txt) => txt.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
 
-const STEP_EMOJIS = ['🔵', '⚖️', '🍫', '🧁', '🍓', '✍️'];
+const STEP_ICONS = ['shape', 'scale', 'layers', 'cream', 'berry', 'pen'];
 const BUILDER_STEPS = 6;
 
 export default function CakeBuilder({ config }) {
@@ -89,7 +90,7 @@ export default function CakeBuilder({ config }) {
                 aria-current={isActive ? 'step' : undefined}
                 aria-label={`${n}. ${label}`}
               >
-                <span className={styles.pillNum} aria-hidden="true">{isDone ? '✓' : n}</span>
+                <span className={styles.pillNum} aria-hidden="true">{isDone ? <Icon name="check" size={13} strokeWidth={2.6} /> : n}</span>
                 <span className={styles.pillLabel}>{label}</span>
               </button>
             );
@@ -98,7 +99,7 @@ export default function CakeBuilder({ config }) {
 
         <div className={styles.stepContent} key={step}>
           <div className={styles.stepHeader}>
-            <span className={styles.stepIcon} aria-hidden="true">{STEP_EMOJIS[step - 1]}</span>
+            <span className={styles.stepIcon} aria-hidden="true"><Icon name={STEP_ICONS[step - 1]} size={22} /></span>
             <h2 className={styles.stepTitle} id="step-title">{B.steps[step - 1]}</h2>
             {step >= 5 && <span className={styles.optionalTag}>{B.optional}</span>}
           </div>
@@ -115,11 +116,11 @@ export default function CakeBuilder({ config }) {
           </div>
           {step > 1 && (
             <button className={`btn btn-outline ${styles.backBtn}`} onClick={prevStep} aria-label={plain(B.back)}>
-              <span aria-hidden="true">←</span><span className={styles.backText}>{plain(B.back)}</span>
+              <Icon name="arrowLeft" size={18} /><span className={styles.backText}>{plain(B.back)}</span>
             </button>
           )}
           <button className={`btn btn-primary ${styles.nextBtn}`} onClick={nextStep} disabled={!canNext}>
-            {plain(isLastBuilderStep ? B.reviewOrder : t.shop.next)} <span aria-hidden="true">→</span>
+            {plain(isLastBuilderStep ? B.reviewOrder : t.shop.next)} <Icon name="arrowRight" size={18} />
           </button>
         </div>
       </section>

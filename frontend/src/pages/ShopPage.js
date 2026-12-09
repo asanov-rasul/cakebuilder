@@ -7,6 +7,7 @@ import OrderForm from '../components/cake-builder/OrderForm';
 import { useLang, LangSwitcher } from '../i18n';
 import useDocumentTitle from '../utils/useDocumentTitle';
 import useTheme from '../utils/useTheme';
+import Icon from '../components/Icon';
 import styles from './ShopPage.module.css';
 
 const BUILDER_STEPS = 6;
@@ -147,7 +148,7 @@ export default function ShopPage() {
             <button type="button" className={styles.themeBtn} onClick={toggleTheme}
               aria-label={theme === 'dark' ? S.themeLight : S.themeDark}
               title={theme === 'dark' ? S.themeLight : S.themeDark}>
-              <span aria-hidden="true">{theme === 'dark' ? '☀' : '☾'}</span>
+              <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />
             </button>
           </div>
         </div>

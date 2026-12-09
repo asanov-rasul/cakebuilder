@@ -7,6 +7,7 @@ import DashMenu     from '../components/dashboard/DashMenu';
 import DashPricing  from '../components/dashboard/DashPricing';
 import DashProfile  from '../components/dashboard/DashProfile';
 import { useLang, LangSwitcher } from '../i18n';
+import Icon from '../components/Icon';
 import styles from './ShopDashboard.module.css';
 
 export default function ShopDashboard() {
@@ -17,11 +18,11 @@ export default function ShopDashboard() {
   const D = t.dashboard;
 
   const NAV = [
-    { path: 'overview', label: D.nav.overview, icon: '📊' },
-    { path: 'orders',   label: D.nav.orders,   icon: '📦' },
-    { path: 'menu',     label: D.nav.menu,     icon: '🍽️' },
-    { path: 'pricing',  label: D.nav.pricing,  icon: '💰' },
-    { path: 'profile',  label: D.nav.profile,  icon: '🏪' },
+    { path: 'overview', label: D.nav.overview, icon: 'chart' },
+    { path: 'orders',   label: D.nav.orders,   icon: 'box' },
+    { path: 'menu',     label: D.nav.menu,     icon: 'menu' },
+    { path: 'pricing',  label: D.nav.pricing,  icon: 'tag' },
+    { path: 'profile',  label: D.nav.profile,  icon: 'store' },
   ];
 
   const handleLogout = () => { logout(); navigate('/login'); };
@@ -57,7 +58,7 @@ export default function ShopDashboard() {
               className={({ isActive }) => `${styles.navItem} ${isActive ? styles.navActive : ''}`}
               onClick={() => setSidebarOpen(false)}
             >
-              <span className={styles.navIcon}>{item.icon}</span>
+              <span className={styles.navIcon}><Icon name={item.icon} size={19} /></span>
               <span>{item.label}</span>
             </NavLink>
           ))}
@@ -80,7 +81,7 @@ export default function ShopDashboard() {
 
       <div className={styles.main}>
         <header className={styles.topbar}>
-          <button className={styles.menuBtn} onClick={() => setSidebarOpen(!sidebarOpen)}>☰</button>
+          <button className={styles.menuBtn} onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Menu"><Icon name="bars" size={22} /></button>
           <div className={styles.topbarRight}>
             <div className={styles.userInfo}>
               <div className={styles.userAvatar}>{user?.full_name?.[0] || 'U'}</div>

@@ -115,6 +115,7 @@ const tk = {
     reviewOrder: '📋 Sargydy resmileşdir →',
     preview3d: '3D Öňünden görüş',
     dragRotate: 'Aýlamak üçin süýräň',
+    cutView: 'Kesim',
     no3d: '3D görnüş bu enjamda elýeterli däl. Sargydy adaty ýaly ugradyp bilersiňiz.',
     included: 'Goşulan',
     from: 'başl.',

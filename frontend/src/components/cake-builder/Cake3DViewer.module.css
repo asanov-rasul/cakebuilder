@@ -55,3 +55,19 @@
 }
 
 
+
+/* "Cut view" toggle: shows the filling inside. */
+.cutBtn {
+  position: absolute; top: 12px; right: 12px; z-index: 2;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 12px 7px 10px; border-radius: var(--radius-full);
+  font: 600 12px/1 var(--font-body); color: var(--chocolate);
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--gray-200); cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: background-color .2s, color .2s, border-color .2s, transform .2s var(--ease-out);
+}
+.cutBtn:hover { transform: translateY(-1px); border-color: var(--berry); }
+.cutOn { background: var(--berry); border-color: var(--berry); color: var(--on-accent); }
+.hint { display: inline-flex; align-items: center; gap: 5px; }

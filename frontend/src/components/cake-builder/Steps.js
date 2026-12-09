@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import useCakeStore from '../../store/cakeStore';
 import { useLang } from '../../i18n';
 import { presetImage, itemLabel } from './menuPresets';
@@ -9,6 +9,27 @@ import cake3kg from '../../assets/cake-3kg.png';
 
 const CURRENCY = 'TMT';
 const IMG_SIZE = 64;
+
+// Picture of the option drawn by the 3D engine (see thumbnails.js). Until it
+// is ready - or if WebGL is unavailable - the static picture is shown.
+function Thumb({ kind, item, fallback, style }) {
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    import('./thumbnails')
+      .then((m) => m.getThumb(kind, item))
+      .then((u) => { if (alive) setUrl(u); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [kind, item]);
+  if (url) {
+    const cls = kind === 'decorations' ? `${styles.render3d} ${styles.closeUp}` : styles.render3d;
+    return <img src={url} alt="" width={IMG_SIZE + 16} height={IMG_SIZE + 16} className={cls} />;
+  }
+  return fallback
+    ? <img src={fallback} alt="" width={IMG_SIZE} height={IMG_SIZE} style={style} className={styles.flat} />
+    : <span className={styles.cardEmoji} aria-hidden="true">·</span>;
+}
 
 function OptionCard({ emoji, label, sublabel, selected, onClick, badge, index = 0, swatch }) {
   return (
@@ -28,12 +49,7 @@ function OptionCard({ emoji, label, sublabel, selected, onClick, badge, index = 
   );
 }
 
-const icon = (type, item, label, fallback) => {
-  const src = presetImage(type, item);
-  return src
-    ? <img src={src} alt="" width={IMG_SIZE} height={IMG_SIZE} loading="lazy" decoding="async" />
-    : <span className={styles.cardEmoji}>{fallback}</span>;
-};
+const icon = (type, item) => <Thumb kind={type} item={item} fallback={presetImage(type, item)} />;
 
 const modifierLabel = (value, B) =>
   parseFloat(value) > 0 ? `+${parseFloat(value).toFixed(2)} ${CURRENCY}` : B.included;
@@ -91,7 +107,7 @@ export function StepSize({ sizes, pricePerKg }) {
             <OptionCard
               key={s.id}
               index={i}
-              emoji={<img src={img} alt="" width={IMG_SIZE} height={IMG_SIZE} style={{ transform: `scale(${Math.min(1.15, 0.75 + kg * 0.12)})` }} />}
+              emoji={<Thumb kind="sizes" item={s} fallback={img} style={{ transform: `scale(${Math.min(1.15, 0.75 + kg * 0.12)})` }} />}
               label={`${kg} ${B.kg}`}
               sublabel={`${B.from} ${price} ${CURRENCY}`}
               selected={size?.id === s.id}

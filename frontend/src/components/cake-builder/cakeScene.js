@@ -20,10 +20,10 @@ const FILLING_COLORS = {
   default:    { base: 0xb07840, mid: 0xd09a60, light: 0xe8c080 },
 };
 const CREAM_COLORS = {
-  buttercream:     { top: 0xfff5dc, side: 0xffeebb, drip: 0xffd980 },
+  buttercream:     { top: 0xfbecd0, side: 0xf6e2bb, drip: 0xf0c770 },
   chocolate_cream: { top: 0x2a0e04, side: 0x3d1608, drip: 0x1a0803 },
-  vanilla_cream:   { top: 0xfffce8, side: 0xfff7c8, drip: 0xffee88 },
-  default:         { top: 0xfff5dc, side: 0xffeebb, drip: 0xffd980 },
+  vanilla_cream:   { top: 0xfbf4dc, side: 0xf6ecc4, drip: 0xf2dc7c },
+  default:         { top: 0xfbecd0, side: 0xf6e2bb, drip: 0xf0c770 },
 };
 
 const clamp255 = (v) => Math.max(0, Math.min(255, v));
@@ -87,7 +87,7 @@ const isSquareShape = (shape) => {
 const std = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, ...opts });
 // Cream: soft velvety sheen at grazing angles, like whipped butter cream.
 const creamMat = (color, opts = {}) => new THREE.MeshPhysicalMaterial({
-  color, sheen: 0.6, sheenRoughness: 0.45, sheenColor: 0xffffff, ...opts,
+  color, sheen: 0.3, sheenRoughness: 0.5, sheenColor: 0xffffff, ...opts,
 });
 const dummy = new THREE.Object3D();
 
@@ -103,9 +103,15 @@ class Instancer {
     kind.items.push({ pos, rot, scale, color });
   }
 
+  // Drops copies for which keep(item) is false (e.g. inside a cut slice).
+  filter(keep) {
+    for (const kind of this.kinds.values()) kind.items = kind.items.filter(keep);
+  }
+
   build(group) {
     const color = new THREE.Color();
     for (const { make, items } of this.kinds.values()) {
+      if (!items.length) continue;
       const { geometry, material } = make();
       const mesh = new THREE.InstancedMesh(geometry, material, items.length);
       items.forEach((it, i) => {
@@ -129,7 +135,7 @@ const PIECES = {
   strawberry: () => {
     const pts = [[0, 0], [0.028, 0.014], [0.048, 0.038], [0.052, 0.062], [0.046, 0.088], [0.032, 0.108], [0.014, 0.120], [0, 0.124]]
       .map(([x, y]) => new THREE.Vector2(x, y));
-    return { geometry: new THREE.LatheGeometry(pts, 16), material: std(0xcc1122, { roughness: 0.45, metalness: 0.05 }) };
+    return { geometry: new THREE.LatheGeometry(pts, 20), material: new THREE.MeshPhysicalMaterial({ color: 0xd01428, roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.25 }) };
   },
   seed: () => ({ geometry: new THREE.SphereGeometry(0.005, 4, 4), material: std(0xffee88, { roughness: 0.8 }) }),
   leaf: () => ({ geometry: new THREE.PlaneGeometry(0.020, 0.034), material: std(0x228833, { roughness: 0.8, side: THREE.DoubleSide }) }),
@@ -139,7 +145,7 @@ const PIECES = {
   blueberry: () => {
     const g = new THREE.SphereGeometry(0.027, 12, 12);
     g.scale(1, 0.84, 1);
-    return { geometry: g, material: std(0x3a1a6e, { roughness: 0.22, metalness: 0.18 }) };
+    return { geometry: g, material: new THREE.MeshPhysicalMaterial({ color: 0x2e1a5e, roughness: 0.35, sheen: 1, sheenColor: 0x8fa0d8, sheenRoughness: 0.4 }) };
   },
   blueberryCrown: () => ({ geometry: new THREE.CylinderGeometry(0.007, 0.012, 0.006, 6), material: std(0x1a0a3a, { roughness: 0.8 }) }),
   sprinkle: () => ({ geometry: new THREE.CylinderGeometry(0.007, 0.007, 0.030, 6), material: std(0xffffff, { roughness: 0.5, metalness: 0.2 }) }),
@@ -288,7 +294,7 @@ export function makeTextTexture(text, darkText) {
 export function setCakeText(model, text) {
   const old = model.group.getObjectByName('cake-text');
   if (old) { model.group.remove(old); disposeObject(old); }
-  if (!text || !text.trim()) return;
+  if (!text || !text.trim() || model.cut) return;
   const size = model.radius * (model.isSquare ? 1.5 : 1.3);
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(size, size),
@@ -307,189 +313,462 @@ export function setCakeText(model, text) {
 /* ── The cake ──────────────────────────────────────────────────────────── */
 const snoise = (x, y, s = 1) => Math.sin(x * s * 2.1 + 0.5) * Math.cos(y * s * 1.7 + 1.3) * 0.5;
 
+// Shared textures (built once, reused by every model) are not disposed.
 export function disposeObject(root) {
+  const free = (t) => { if (t && !t.userData?.shared) t.dispose(); };
   root.traverse((o) => {
     o.geometry?.dispose();
-    (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m?.map?.dispose(); m?.dispose(); });
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
+      if (!m) return;
+      free(m.map); free(m.bumpMap); free(m.roughnessMap);
+      m.dispose();
+    });
   });
 }
 
-// Builds the cake group (bottom at y = 0) and the plate group.
-// state: { shape, size, filling, cream, decorations, hasText }
-export function buildCakeModel(state) {
-  const { shape, size, filling, cream, decorations = [], hasText } = state;
-  const isSquare = isSquareShape(shape);
-  const { radius, layerH, layers, gapH } = cakeDims(size?.weight_kg, isSquare);
-  const fC = fillingPalette(filling);
-  const cC = creamPalette(cream);
-  const totalH = layers * layerH + (layers - 1) * gapH;
-  const group = new THREE.Group();
-  const inst = new Instancer();
+/* ── Procedural textures (no image downloads) ─────────────────────────── */
+const hasDOM = typeof document !== 'undefined';
+const TEX_UNIT = 0.35; // world units covered by one texture repeat
+const texCache = {};
 
-  // Sponge layers with filling between them.
-  const spongeMats = [std(fC.mid, { roughness: 0.88 }), std(fC.base, { roughness: 0.88 })];
-  const fillMat = std(fC.light, { roughness: 0.55 });
+function canvasTexture(key, size, draw, { srgb = false } = {}) {
+  if (key in texCache) return texCache[key];
+  texCache[key] = null;
+  if (!hasDOM) return null;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  draw(ctx, size);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.userData.shared = true;
+  texCache[key] = tex;
+  return tex;
+}
+
+// Sponge crumb: light base with irregular darker air holes.
+const drawCrumb = (ctx, S) => {
+  ctx.fillStyle = '#f4f4f4'; ctx.fillRect(0, 0, S, S);
+  const rand = seededRandom('crumb');
+  for (let i = 0; i < 3200; i++) {
+    const x = rand() * S, y = rand() * S, r = 0.5 + rand() * rand() * 3.4;
+    const v = (140 + rand() * 90) | 0;
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r * (0.7 + rand() * 0.8), r, rand() * Math.PI, 0, TAU);
+    ctx.fill();
+  }
+};
+const crumbMap = () => canvasTexture('crumbMap', 256, drawCrumb, { srgb: true });
+const crumbBump = () => canvasTexture('crumbBump', 256, drawCrumb);
+
+// Spatula strokes on the cream coat: soft horizontal streaks.
+const streakBump = () => canvasTexture('streak', 256, (ctx, S) => {
+  ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, S, S);
+  const rand = seededRandom('streak');
+  for (let i = 0; i < 90; i++) {
+    const y = rand() * S, h = 2 + rand() * 10, v = (100 + rand() * 60) | 0;
+    ctx.fillStyle = `rgba(${v},${v},${v},0.35)`;
+    ctx.fillRect(0, y, S, h);
+  }
+});
+
+// Warm halo around a candle flame.
+const glowTexture = () => canvasTexture('glow', 128, (ctx, S) => {
+  const g = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  g.addColorStop(0, 'rgba(255,220,150,1)');
+  g.addColorStop(0.25, 'rgba(255,170,80,0.55)');
+  g.addColorStop(1, 'rgba(255,120,40,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+}, { srgb: true });
+
+function scaleUV(geo, sx, sy) {
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * sx, uv.getY(i) * sy);
+  return geo;
+}
+
+const spongeMat = (color, cutFace = false) => new THREE.MeshStandardMaterial({
+  color, roughness: 0.92,
+  map: crumbMap(), bumpMap: crumbBump(), bumpScale: cutFace ? 3 : 1.5,
+  side: cutFace ? THREE.DoubleSide : THREE.FrontSide,
+  // Cut faces sit on the cream face behind them: draw them in front.
+  polygonOffset: cutFace, polygonOffsetFactor: cutFace ? -2 : 0, polygonOffsetUnits: cutFace ? -2 : 0,
+});
+
+/* ── Piped cream rosettes ─────────────────────────────────────────────── */
+// A star-nozzle swirl: a dome with 8 twisted ridges that narrows to a tip.
+function rosetteGeometry() {
+  const g = new THREE.SphereGeometry(1, 32, 12, 0, TAU, 0, Math.PI / 2);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const r0 = Math.hypot(x, z);
+    if (r0 < 1e-6) { p.setY(i, 1.25); continue; }
+    const a = Math.atan2(z, x);
+    const ridge = 1 + 0.24 * Math.cos(8 * a + y * 7) * (1 - y * 0.45);
+    const r = r0 * ridge * (1 - 0.15 * y);
+    p.setXYZ(i, (x / r0) * r, y * 1.25, (z / r0) * r);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/* ── Cake stand ───────────────────────────────────────────────────────── */
+const STAND_H = 0.3;
+function buildStand(pr) {
+  const stand = new THREE.Group();
+  const ceramic = new THREE.MeshPhysicalMaterial({
+    color: 0xfbf7f1, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.1, side: THREE.DoubleSide,
+  });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xd8a85a, metalness: 1, roughness: 0.22 });
+  const H = STAND_H;
+  const profile = [
+    [0, 0], [pr * 0.93, 0], [pr * 0.98, 0.010], [pr, 0.022], [pr + 0.008, 0.024],
+    [pr + 0.006, 0.006], [pr * 0.97, -0.02], [pr * 0.6, -0.034], [0.11, -0.05],
+    [0.065, -0.085], [0.05, -0.14], [0.056, -0.19], [0.085, -H + 0.06],
+    [pr * 0.5, -H + 0.018], [pr * 0.53, -H + 0.006], [pr * 0.52, -H], [0, -H],
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  const body = new THREE.Mesh(new THREE.LatheGeometry(profile, 96), ceramic);
+  body.castShadow = true; body.receiveShadow = true;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(pr + 0.004, 0.007, 10, 120), gold);
+  rim.rotation.x = Math.PI / 2; rim.position.y = 0.022;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.009, 10, 48), gold);
+  ring.rotation.x = Math.PI / 2; ring.position.y = -0.19;
+  const foot = new THREE.Mesh(new THREE.TorusGeometry(pr * 0.525, 0.006, 10, 96), gold);
+  foot.rotation.x = Math.PI / 2; foot.position.y = -H + 0.008;
+  // Invisible floor that only shows the soft shadow.
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(pr * 3, 48), new THREE.ShadowMaterial({ opacity: 0.18 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -H; floor.receiveShadow = true;
+  stand.add(body, rim, ring, foot, floor);
+  return stand;
+}
+
+/* ── Round body (optionally a wedge) ──────────────────────────────────── */
+// Builds sponge layers, filling and cream from angle t0 over tl radians
+// (CylinderGeometry angles: x = sin θ, z = cos θ). A partial body gets cut
+// faces that show the layers inside.
+function roundBody(target, o, t0, tl, tag) {
+  const { radius: R, layerH, layers, gapH, totalH, fC, cC, cream } = o;
+  const full = tl >= TAU - 1e-6;
+  const seg = Math.max(8, Math.round(72 * tl / TAU));
+  const spongeMats = [spongeMat(fC.mid), spongeMat(fC.base)];
+  const fillMat = creamMat(fC.light, { roughness: 0.5 });
+
   for (let i = 0; i < layers; i++) {
-    let geo;
-    if (isSquare) {
-      geo = new THREE.BoxGeometry(radius * 2, layerH, radius * 2, 4, 2, 4);
-    } else {
-      geo = new THREE.CylinderGeometry(radius, radius * 1.02, layerH, 64, 4);
-      const pos = geo.attributes.position;
-      for (let v = 0; v < pos.count; v++) {
-        const vx = pos.getX(v), vy = pos.getY(v), vz = pos.getZ(v);
-        const r = Math.hypot(vx, vz);
-        if (vy > layerH * 0.25 && r > 0) {
-          const n = snoise(Math.atan2(vz, vx), i, 3) * 0.011;
-          pos.setX(v, (vx / r) * (r + n)); pos.setZ(v, (vz / r) * (r + n));
-        }
+    const geo = new THREE.CylinderGeometry(R, R * 1.01, layerH, seg, 4, false, t0, tl);
+    const pos = geo.attributes.position;
+    for (let v = 0; v < pos.count; v++) {
+      const vx = pos.getX(v), vy = pos.getY(v), vz = pos.getZ(v);
+      const r = Math.hypot(vx, vz);
+      if (vy > layerH * 0.25 && r > R * 0.9) {
+        const n = snoise(Math.atan2(vz, vx), i, 3) * 0.010;
+        pos.setX(v, (vx / r) * (r + n)); pos.setZ(v, (vz / r) * (r + n));
       }
-      geo.computeVertexNormals();
     }
+    geo.computeVertexNormals();
+    scaleUV(geo, (R * tl) / TEX_UNIT, layerH / TEX_UNIT);
     geo.translate(0, layerH / 2, 0);
     const sponge = new THREE.Mesh(geo, spongeMats[i % 2]);
     sponge.position.y = i * (layerH + gapH);
     sponge.castShadow = true; sponge.receiveShadow = true;
-    group.add(sponge);
+    tag(sponge, 'sponge', i);
+    target.add(sponge);
 
     if (i < layers - 1) {
-      const fillGeo = isSquare
-        ? new THREE.BoxGeometry(radius * 1.96, gapH, radius * 1.96)
-        : new THREE.CylinderGeometry(radius * 0.98, radius * 0.98, gapH, 64);
-      fillGeo.translate(0, gapH / 2, 0);
-      const fm = new THREE.Mesh(fillGeo, fillMat);
+      const fg = new THREE.CylinderGeometry(R * 0.985, R * 0.985, gapH, seg, 1, false, t0, tl);
+      fg.translate(0, gapH / 2, 0);
+      const fm = new THREE.Mesh(fg, fillMat);
       fm.position.y = sponge.position.y + layerH;
-      group.add(fm);
+      tag(fm, 'sponge', i + 0.5);
+      target.add(fm);
     }
   }
 
-  // Cream coat, top and drips.
-  const topY = cream ? totalH + 0.012 : totalH;
+  let creamSide = null, creamTopMat = null;
   if (cream) {
-    const sideMat = creamMat(cC.side, { roughness: 0.55 });
-    const topMat = creamMat(cC.top, { roughness: 0.45, clearcoat: 0.15, clearcoatRoughness: 0.5 });
-    if (isSquare) {
+    creamSide = creamMat(cC.side, { roughness: 0.55, bumpMap: streakBump(), bumpScale: 1.4 });
+    creamTopMat = creamMat(cC.top, { roughness: 0.42, clearcoat: 0.2, clearcoatRoughness: 0.45 });
+    const coatH = totalH + 0.014; // reaches the top disc: no gap at the rim
+    const sg = new THREE.CylinderGeometry(R + 0.014, R + 0.02, coatH, seg, 8, true, t0, tl);
+    const p = sg.attributes.position;
+    for (let v = 0; v < p.count; v++) {
+      const vx = p.getX(v), vy = p.getY(v), vz = p.getZ(v);
+      const r = Math.hypot(vx, vz);
+      if (r > 0) { const w = snoise(Math.atan2(vz, vx) * 3, vy * 5) * 0.008; p.setX(v, (vx / r) * (r + w)); p.setZ(v, (vz / r) * (r + w)); }
+    }
+    sg.computeVertexNormals();
+    scaleUV(sg, ((R + 0.02) * tl) / TEX_UNIT, coatH / TEX_UNIT);
+    const side = new THREE.Mesh(sg, creamSide);
+    side.position.y = coatH / 2; side.castShadow = true; side.receiveShadow = true;
+    tag(side, 'cream', layers + 0.3);
+    target.add(side);
+
+    const tg = new THREE.CircleGeometry(R + 0.016, seg + 8, t0 - Math.PI / 2, tl);
+    const tp = tg.attributes.position;
+    const rand = seededRandom('cream-top');
+    for (let v = 0; v < tp.count; v++) tp.setZ(v, snoise(tp.getX(v), tp.getY(v), 6) * 0.010 + rand() * 0.003);
+    tg.computeVertexNormals();
+    const top = new THREE.Mesh(tg, creamTopMat);
+    top.rotation.x = -Math.PI / 2; top.position.y = totalH + 0.01;
+    top.receiveShadow = true;
+    tag(top, 'cream', layers + 0.3);
+    target.add(top);
+  }
+
+  if (full) return;
+
+  // Cut faces at both ends of the wedge.
+  const cutSponge = [spongeMat(fC.mid, true), spongeMat(fC.base, true)];
+  const cutFill = creamMat(fC.light, { roughness: 0.45, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const coatFace = cream
+    ? creamMat(cC.side, { roughness: 0.5, side: THREE.DoubleSide })
+    : null;
+  for (const theta of [t0, t0 + tl]) {
+    const face = new THREE.Group();
+    face.rotation.y = theta - Math.PI / 2;
+    if (coatFace) {
+      const cg = new THREE.PlaneGeometry(R + 0.018, totalH + 0.018);
+      cg.translate((R + 0.018) / 2, (totalH + 0.018) / 2, 0);
+      face.add(new THREE.Mesh(cg, coatFace));
+    }
+    for (let i = 0; i < layers; i++) {
+      const g = scaleUV(new THREE.PlaneGeometry(R, layerH), R / TEX_UNIT, layerH / TEX_UNIT);
+      g.translate(R / 2, i * (layerH + gapH) + layerH / 2, 0);
+      face.add(new THREE.Mesh(g, cutSponge[i % 2]));
+      if (i < layers - 1) {
+        const fg = new THREE.PlaneGeometry(R * 0.985, gapH);
+        fg.translate((R * 0.985) / 2, i * (layerH + gapH) + layerH + gapH / 2, 0);
+        face.add(new THREE.Mesh(fg, cutFill));
+      }
+    }
+    face.traverse((m) => { if (m.isMesh) m.receiveShadow = true; });
+    tag(face, 'sponge', 0);
+    target.add(face);
+  }
+}
+
+// Builds the cake group (bottom at y = 0, standing on the stand) and the
+// stand group. state: { shape, size, filling, cream, decorations, hasText, cut }
+// `cut` (round cakes only) removes a slice and pulls it out, so the filling
+// shows. Every part carries userData.role / order for the assembly animation.
+export function buildCakeModel(state) {
+  const { shape, size, filling, cream, decorations = [], hasText, cut = false } = state;
+  const isSquare = isSquareShape(shape);
+  const showCut = !!cut && !isSquare;
+  const { radius, layerH, layers, gapH } = cakeDims(size?.weight_kg, isSquare);
+  const fC = fillingPalette(filling);
+  const cC = creamPalette(cream);
+  const totalH = layers * layerH + (layers - 1) * gapH;
+  const topY = cream ? totalH + 0.012 : totalH;
+  const group = new THREE.Group();
+  const parts = [];
+  const tag = (obj, role, order) => { obj.userData.role = role; obj.userData.order = order; parts.push(obj); };
+
+  const GAP = showCut ? Math.PI / 3.4 : 0;
+  // Angle of a top position, in the cylinder convention (0 = towards +z).
+  const inGap = (x, z) => showCut && Math.abs(Math.atan2(x, z)) < GAP / 2 + 0.05;
+  const o = { radius, layerH, layers, gapH, totalH, fC, cC, cream };
+
+  /* Body */
+  let slice = null;
+  if (isSquare) {
+    const spongeMats = [spongeMat(fC.mid), spongeMat(fC.base)];
+    const fillMat = creamMat(fC.light, { roughness: 0.5 });
+    for (let i = 0; i < layers; i++) {
+      const geo = new THREE.BoxGeometry(radius * 2, layerH, radius * 2, 4, 2, 4);
+      geo.translate(0, layerH / 2, 0);
+      const sponge = new THREE.Mesh(geo, spongeMats[i % 2]);
+      sponge.position.y = i * (layerH + gapH);
+      sponge.castShadow = true; sponge.receiveShadow = true;
+      tag(sponge, 'sponge', i);
+      group.add(sponge);
+      if (i < layers - 1) {
+        const fg = new THREE.BoxGeometry(radius * 1.96, gapH, radius * 1.96);
+        fg.translate(0, gapH / 2, 0);
+        const fm = new THREE.Mesh(fg, fillMat);
+        fm.position.y = sponge.position.y + layerH;
+        tag(fm, 'sponge', i + 0.5);
+        group.add(fm);
+      }
+    }
+    if (cream) {
+      const coat = new THREE.Group();
+      const sideMat = creamMat(cC.side, { roughness: 0.55, bumpMap: streakBump(), bumpScale: 1.4 });
+      const topMat = creamMat(cC.top, { roughness: 0.42, clearcoat: 0.2, clearcoatRoughness: 0.45 });
       const pw = radius * 2 + 0.028;
       [[0, radius + 0.014, 0], [0, -(radius + 0.014), Math.PI], [radius + 0.014, 0, Math.PI / 2], [-(radius + 0.014), 0, -Math.PI / 2]]
         .forEach(([px, pz, ry]) => {
-          const pg = new THREE.PlaneGeometry(pw, totalH, 2, 8);
+          const pg = scaleUV(new THREE.PlaneGeometry(pw, totalH + 0.014, 2, 8), pw / TEX_UNIT, totalH / TEX_UNIT);
           const p = pg.attributes.position;
-          for (let v = 0; v < p.count; v++) p.setZ(v, snoise(p.getX(v), p.getY(v), 8) * 0.006);
+          for (let v = 0; v < p.count; v++) p.setZ(v, snoise(p.getX(v), p.getY(v), 8) * 0.005);
           pg.computeVertexNormals();
           const pm = new THREE.Mesh(pg, sideMat);
-          pm.position.set(px, totalH / 2, pz); pm.rotation.y = ry;
-          group.add(pm);
+          pm.position.set(px, (totalH + 0.014) / 2, pz); pm.rotation.y = ry; pm.castShadow = true;
+          coat.add(pm);
         });
-    } else {
-      const sg = new THREE.CylinderGeometry(radius + 0.013, radius + 0.019, totalH, 64, 6, true);
-      const p = sg.attributes.position;
-      for (let v = 0; v < p.count; v++) {
-        const vx = p.getX(v), vy = p.getY(v), vz = p.getZ(v);
-        const r = Math.hypot(vx, vz);
-        if (r > 0) { const w = snoise(Math.atan2(vz, vx) * 3, vy * 5) * 0.010; p.setX(v, (vx / r) * (r + w)); p.setZ(v, (vz / r) * (r + w)); }
-      }
-      sg.computeVertexNormals();
-      const side = new THREE.Mesh(sg, sideMat);
-      side.position.y = totalH / 2;
-      group.add(side);
+      const tg = new THREE.PlaneGeometry(radius * 2 + 0.028, radius * 2 + 0.028, 16, 16);
+      const tp = tg.attributes.position;
+      for (let v = 0; v < tp.count; v++) tp.setZ(v, snoise(tp.getX(v), tp.getY(v), 6) * 0.010);
+      tg.computeVertexNormals();
+      const top = new THREE.Mesh(tg, topMat);
+      top.rotation.x = -Math.PI / 2; top.position.y = totalH + 0.01; top.receiveShadow = true;
+      coat.add(top);
+      tag(coat, 'cream', layers + 0.3);
+      group.add(coat);
     }
-    const tg = isSquare
-      ? new THREE.PlaneGeometry(radius * 2 + 0.024, radius * 2 + 0.024, 16, 16)
-      : new THREE.CircleGeometry(radius + 0.013, 64);
-    const rand = seededRandom('cream-top');
-    const tp = tg.attributes.position;
-    for (let v = 0; v < tp.count; v++) tp.setZ(v, tp.getZ(v) + snoise(tp.getX(v), tp.getY(v), 6) * 0.014 + rand() * 0.004);
-    tg.computeVertexNormals();
-    const top = new THREE.Mesh(tg, topMat);
-    top.rotation.x = -Math.PI / 2; top.position.y = totalH + 0.009;
-    top.receiveShadow = true;
-    group.add(top);
-
-    const dripMaterial = () => creamMat(cC.drip, { roughness: 0.32, clearcoat: 0.4, clearcoatRoughness: 0.3 });
-    const dripPiece = () => ({ geometry: new THREE.CylinderGeometry(0.014, 0.007, 1, 8), material: dripMaterial() });
-    const dripBall = () => ({ geometry: new THREE.SphereGeometry(0.016, 8, 8), material: dripMaterial() });
-    const dr = seededRandom('drips');
-    for (let d = 0; d < 12; d++) {
-      const a = (d / 12) * TAU + (dr() - 0.5) * 0.3;
-      const rr = radius + (isSquare ? 0.007 : 0.010);
-      const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
-      const h = 0.05 + dr() * 0.09;
-      inst.add('drip', dripPiece, [x, totalH - h / 2, z], [0, 0, 0], [1, h, 1]);
-      inst.add('dripBall', dripBall, [x, totalH - h - 0.010, z]);
+  } else {
+    roundBody(group, o, GAP / 2, TAU - GAP, tag);
+    if (showCut) {
+      slice = new THREE.Group();
+      roundBody(slice, o, -GAP / 2, GAP, () => {});
+      slice.position.z = 0.06 + radius * 0.22;
+      tag(slice, 'slice', layers + 2.6);
+      group.add(slice);
     }
   }
 
-  // Decorations. With a message on top they keep to an outer ring.
-  const maxR = radius - 0.06;
-  const minR = hasText ? radius * 0.55 : 0;
-  decorations.forEach((deco) => {
+  /* Drips (part of the cream) */
+  if (cream) {
+    const drips = new Instancer();
+    const dripMaterial = () => creamMat(cC.drip, { roughness: 0.28, clearcoat: 0.6, clearcoatRoughness: 0.2 });
+    const dripPiece = () => ({ geometry: new THREE.CylinderGeometry(0.014, 0.008, 1, 8), material: dripMaterial() });
+    const dripBall = () => ({ geometry: new THREE.SphereGeometry(0.017, 10, 8), material: dripMaterial() });
+    const dr = seededRandom('drips');
+    const n = isSquare ? 16 : 18;
+    for (let d = 0; d < n; d++) {
+      let x, z;
+      if (isSquare) {
+        const side = d % 4, k = Math.floor(d / 4), per = n / 4;
+        const u = (((k + 0.5) / per) * 2 - 1) * radius * 0.9, e = radius + 0.016;
+        [x, z] = [[u, e], [e, -u], [-u, -e], [-e, u]][side];
+      } else {
+        const a = (d / n) * TAU + (dr() - 0.5) * 0.25;
+        x = Math.cos(a) * (radius + 0.017); z = Math.sin(a) * (radius + 0.017);
+      }
+      if (inGap(x, z)) continue;
+      const h = 0.05 + dr() * 0.1;
+      drips.add('drip', dripPiece, [x, totalH - h / 2, z], [0, 0, 0], [1, h, 1]);
+      drips.add('dripBall', dripBall, [x, totalH - h - 0.008, z], [0, 0, 0], [1, 1.2, 1]);
+    }
+    const dg = new THREE.Group();
+    drips.build(dg);
+    tag(dg, 'cream', layers + 0.8);
+    group.add(dg);
+  }
+
+  /* Piped borders: rosettes around the top edge and the base */
+  if (cream) {
+    const border = new Instancer();
+    const rosette = () => ({ geometry: rosetteGeometry(), material: creamMat(cC.top, { roughness: 0.48, clearcoat: 0.25, clearcoatRoughness: 0.4 }) });
+    const ring = (y, s, inset, step) => {
+      if (isSquare) {
+        const e = radius - inset;
+        const count = Math.max(4, Math.round((2 * e) / step));
+        for (let side = 0; side < 4; side++) {
+          for (let k = 0; k < count; k++) {
+            const u = -e + (2 * e * k) / count;
+            const [x, z] = [[u, e], [e, -u], [-u, -e], [-e, u]][side];
+            border.add('rosette', rosette, [x, y, z], [0, k * 0.7, 0], [s, s, s]);
+          }
+        }
+      } else {
+        const rr = radius - inset;
+        const count = Math.max(10, Math.round((TAU * rr) / step));
+        for (let k = 0; k < count; k++) {
+          const a = (k / count) * TAU;
+          const x = Math.sin(a) * rr, z = Math.cos(a) * rr;
+          if (inGap(x, z)) continue;
+          border.add('rosette', rosette, [x, y, z], [0, a * 3, 0], [s, s, s]);
+        }
+      }
+    };
+    ring(topY - 0.01, 0.058, 0.045, 0.092);
+    ring(0, 0.05, -0.045, 0.082);
+    const bg = new THREE.Group();
+    border.build(bg);
+    tag(bg, 'border', layers + 1.2);
+    group.add(bg);
+  }
+
+  /* Decorations. With a message on top they keep to an outer ring. */
+  const maxR = radius - (cream ? 0.09 : 0.05);
+  const minR = hasText && !showCut ? radius * 0.55 : 0;
+  decorations.forEach((deco, di) => {
+    const inst = new Instancer();
     const rand = seededRandom(`deco-${deco.id}-${deco.name}`);
     const kind = presetKey('decorations', deco);
     if (kind === 'fruits') {
-      for (let i = 0; i < 5; i++) { const [x, z] = spot(rand, Math.max(minR, maxR * 0.25), maxR); addStrawberry(inst, rand, x, topY, z); }
-      for (let i = 0; i < 2; i++) { const [x, z] = spot(rand, minR, maxR - 0.04); addOrangeSlice(inst, x, topY, z); }
+      for (let i = 0; i < 6; i++) { const [x, z] = spot(rand, Math.max(minR, maxR * 0.25), maxR); addStrawberry(inst, rand, x, topY, z); }
+      for (let i = 0; i < 3; i++) { const [x, z] = spot(rand, minR, maxR - 0.04); addOrangeSlice(inst, x, topY, z); }
     } else if (kind === 'berries') {
-      for (let i = 0; i < 16; i++) { const [x, z] = spot(rand, minR, maxR + 0.01); addBlueberry(inst, x, topY, z); }
+      for (let i = 0; i < 20; i++) { const [x, z] = spot(rand, minR, maxR + 0.01); addBlueberry(inst, x, topY, z); }
       for (let i = 0; i < 3; i++) { const [x, z] = spot(rand, Math.max(minR, 0.08), maxR); addStrawberry(inst, rand, x, topY, z); }
     } else if (kind === 'chocolate_pieces') {
       addChocolate(inst, rand, topY, minR, maxR);
     } else if (kind === 'figures') {
-      addFlowers(inst, hasText ? radius * 0.75 : (radius - 0.1) * 0.62, topY);
-      addSprinkles(inst, rand, topY, minR, maxR + 0.02, 50);
+      addFlowers(inst, hasText ? radius * 0.72 : (radius - 0.1) * 0.6, topY);
+      addSprinkles(inst, rand, topY, minR, maxR + 0.02, 60);
     } else {
-      addSprinkles(inst, rand, topY, minR, maxR + 0.02, 70);
+      addSprinkles(inst, rand, topY, minR, maxR + 0.02, 80);
     }
+    inst.filter((it) => !inGap(it.pos[0], it.pos[2]));
+    const g = new THREE.Group();
+    inst.build(g);
+    tag(g, 'deco', layers + 1.8 + di * 0.35);
+    group.add(g);
   });
 
-  // Candles (once a size is chosen). The flames are separate meshes because
-  // the animation flickers each one.
+  /* Candles (once a size is chosen), with a glowing flame each. */
   const flames = [];
   let candleTop = topY;
   if (size) {
-    const colors = [0xff4455, 0x44aaff, 0xffaa00, 0x88ee44, 0xff88dd];
+    const candles = new Instancer();
+    const cg = new THREE.Group();
+    const colors = [0xff4f7b, 0x4fb3ff, 0xffb02e, 0x7bd14f, 0xc77dff];
     const count = Math.min(layers + 1, 5);
-    const ringR = radius * (hasText ? 0.78 : 0.46);
+    const ringR = radius * (hasText && !showCut ? 0.8 : 0.46);
     const flameGeo = new THREE.LatheGeometry(
-      [[0, 0], [0.012, 0.016], [0.015, 0.034], [0.009, 0.053], [0, 0.066]].map(([x, y]) => new THREE.Vector2(x, y)), 10);
-    const flameMat = std(0xffdd00, { emissive: 0xff5500, emissiveIntensity: 0.9, roughness: 0.1, transparent: true, opacity: 0.9 });
+      [[0, 0], [0.012, 0.016], [0.015, 0.034], [0.009, 0.053], [0, 0.066]].map(([x, y]) => new THREE.Vector2(x, y)), 12);
+    const flameMat = std(0xffe08a, { emissive: 0xff6a00, emissiveIntensity: 1.2, roughness: 0.1, transparent: true, opacity: 0.92 });
+    const glow = glowTexture();
+    const glowMat = glow ? new THREE.SpriteMaterial({ map: glow, color: 0xffb066, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }) : null;
     for (let c = 0; c < count; c++) {
-      const a = (c / count) * TAU + (hasText ? Math.PI / count : 0);
-      const x = Math.cos(a) * ringR, z = Math.sin(a) * ringR;
+      const a = (c / count) * TAU + Math.PI / count;
+      const x = Math.sin(a) * ringR, z = Math.cos(a) * ringR;
+      if (inGap(x, z)) continue;
       const h = 0.12 + (c % 3) * 0.022;
-      inst.add('candle', PIECES.candle, [x, topY + h / 2, z], [0, 0, 0], [1, h, 1], colors[c % 5]);
-      inst.add('wick', PIECES.wick, [x, topY + h + 0.010, z]);
+      candles.add('candle', PIECES.candle, [x, topY + h / 2, z], [0, 0, 0], [1, h, 1], colors[c % 5]);
+      candles.add('wick', PIECES.wick, [x, topY + h + 0.010, z]);
       const flame = new THREE.Mesh(flameGeo, flameMat);
       flame.position.set(x, topY + h + 0.020, z);
-      group.add(flame);
+      if (glowMat) {
+        const halo = new THREE.Sprite(glowMat);
+        halo.scale.setScalar(0.17); halo.position.y = 0.03;
+        flame.add(halo);
+      }
+      cg.add(flame);
       flames.push(flame);
       candleTop = Math.max(candleTop, topY + h + 0.09);
     }
+    candles.build(cg);
+    tag(cg, 'candle', layers + 3.2);
+    group.add(cg);
   }
 
-  inst.build(group);
+  // Stand: top surface at y = 0, where the cake stands.
+  const pr = isSquare ? radius * 1.55 + 0.1 : radius * 1.18 + 0.12;
+  const plate = buildStand(pr);
 
-  // Plate: top surface at y = 0, where the cake stands.
-  const plate = new THREE.Group();
-  const pr = isSquare ? radius * 1.62 : radius * 1.12 + 0.08;
-  // Glazed ceramic: flat well, raised lip, a foot underneath (lathe profile).
-  const ceramic = new THREE.MeshPhysicalMaterial({
-    color: 0xfbf7f1, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12, side: THREE.DoubleSide,
-  });
-  const profile = [
-    [0, 0], [pr * 0.9, 0], [pr * 0.96, 0.012], [pr, 0.03], [pr + 0.012, 0.034], [pr + 0.016, 0.026],
-    [pr * 0.96, 0.002], [pr * 0.9, -0.018], [pr * 0.62, -0.026], [pr * 0.6, -0.044], [pr * 0.56, -0.046], [0, -0.03],
-  ].map(([x, y]) => new THREE.Vector2(x, y));
-  const dish = new THREE.Mesh(new THREE.LatheGeometry(profile, 96), ceramic);
-  dish.receiveShadow = true; dish.castShadow = true;
-  // Invisible floor that only shows the soft shadow of the plate and cake.
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(pr * 2.6, 48), new THREE.ShadowMaterial({ opacity: 0.16 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.y = -0.046; floor.receiveShadow = true;
-  plate.add(dish, floor);
+  for (const p of parts) p.userData.baseY = p.position.y;
 
   return {
-    group, plate, flames,
-    radius, isSquare, topY, creamTop: cream ? cC.top : fC.mid,
+    group, plate, flames, parts, slice,
+    radius, isSquare, topY, cut: showCut, creamTop: cream ? cC.top : fC.mid,
     // What the camera has to keep in view.
-    bounds: { radius: Math.max(pr, radius + 0.05), height: candleTop },
+    bounds: { radius: pr + 0.02, height: candleTop, bottom: -STAND_H },
   };
 }
