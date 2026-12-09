@@ -27,35 +27,64 @@
 
 /* Header */
 .header {
-  background: var(--white);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--gray-100);
-  box-shadow: var(--shadow-sm);
+  position: relative; z-index: 10;
 }
 .headerInner {
-  max-width: 800px; margin: 0 auto; padding: 16px 24px;
-  display: flex; align-items: center; justify-content: space-between;
+  max-width: 1240px; margin: 0 auto; padding: 14px 24px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
 }
-.shopInfo { display: flex; align-items: center; gap: 12px; }
+.shopBrand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .shopAvatar {
-  width: 44px; height: 44px; border-radius: 12px;
-  background: var(--rose-light); color: var(--rose);
+  width: 44px; height: 44px; border-radius: 14px;
+  background: linear-gradient(135deg, var(--berry), var(--caramel)); color: #fff;
   display: flex; align-items: center; justify-content: center;
-  font-size: 20px; font-weight: 700; font-family: var(--font-display);
-  flex-shrink: 0;
+  font-size: 20px; font-weight: 600; font-family: var(--font-display);
+  flex-shrink: 0; box-shadow: 0 4px 12px rgba(var(--berry-rgb), .25);
 }
-.shopName { font-size: 18px; font-weight: 600; color: var(--chocolate); margin: 0; font-family: var(--font-display); }
-.shopCity { font-size: 13px; color: var(--gray-400); margin: 2px 0 0; }
-.shopPhone { font-size: 14px; color: var(--gray-600); text-decoration: none; font-weight: 500; }
-.shopPhone:hover { color: var(--rose); }
+.shopName { font-size: 19px; font-weight: 600; color: var(--chocolate); margin: 0; font-family: var(--font-display); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shopCity { font-size: 13px; color: var(--gray-500); margin: 2px 0 0; }
 .headerRight { display: flex; align-items: center; gap: 12px; }
+.progressLabel { font-size: 12px; color: var(--gray-500); white-space: nowrap; font-weight: 600; }
+
+.themeBtn {
+  width: 36px; height: 36px; border-radius: 50%;
+  border: 1.5px solid var(--gray-200); background: var(--surface); color: var(--chocolate);
+  font-size: 16px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  transition: transform .3s var(--ease-spring), border-color .2s;
+}
+.themeBtn:hover { border-color: var(--berry); transform: rotate(-20deg); }
 
 /* Progress */
-.progressWrap { background: var(--white); border-bottom: 1px solid var(--gray-100); padding: 10px 24px; }
-.progressInner { max-width: 800px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
-.progressBar { flex: 1; height: 4px; background: #e8614a; border-radius: 999px; overflow: hidden; }
-.progressFill { height: 100%; background: var(--rose); border-radius: 999px; transition: width 0.4s ease; }
-.progressLabel { font-size: 12px; color: var(--gray-400); white-space: nowrap; font-weight: 500; text-align: center;}
+.progressTrack { height: 3px; background: var(--gray-100); overflow: hidden; }
+.progressFill {
+  height: 100%; width: 100%; transform-origin: left;
+  background: linear-gradient(90deg, var(--caramel), var(--berry));
+  transition: transform .5s var(--ease-out);
+}
 
 /* Main */
-.main { flex: 1; max-width: 800px; width: 100%; margin: 0 auto; padding: 32px 24px 64px; }
-@media (max-width: 640px) { .main { padding: 20px 16px 48px; } }
+.main { flex: 1; max-width: 1240px; width: 100%; margin: 0 auto; padding: 24px 24px 48px; }
+.mainNarrow { max-width: 820px; }
+
+/* Loading skeleton (same shape as the builder) */
+.skeletonLayout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr); gap: 28px; }
+.skeletonStage { height: clamp(420px, calc(100vh - 190px), 720px); border-radius: var(--radius-xl); }
+.skeletonPanel { display: flex; flex-direction: column; gap: 16px; }
+.skeletonCard { height: 340px; border-radius: var(--radius-xl); }
+.loadingText { text-align: center; margin-top: 16px; color: var(--gray-500); font-size: 14px; }
+
+@media (max-width: 860px) {
+  .main { padding: 0 16px 24px; }
+  .headerInner { padding: 10px 16px; }
+  .progressLabel { display: none; }
+  .skeletonLayout { grid-template-columns: 1fr; gap: 14px; padding-top: 8px; }
+  .skeletonStage { height: max(240px, 40vh); }
+  .skeletonCard { height: 260px; }
+}
+@media (max-width: 420px) {
+  .shopCity { display: none; }
+  .shopName { font-size: 17px; }
+}

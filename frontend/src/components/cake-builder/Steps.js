@@ -8,28 +8,31 @@ import cake2kg from '../../assets/cake-2kg.png';
 import cake3kg from '../../assets/cake-3kg.png';
 
 const CURRENCY = 'TMT';
-const IMG_STYLE = { width: 50, height: 50, objectFit: 'contain' };
+const IMG_SIZE = 64;
 
-function OptionCard({ emoji, label, sublabel, selected, onClick, badge }) {
+function OptionCard({ emoji, label, sublabel, selected, onClick, badge, index = 0, swatch }) {
   return (
     <button
       className={`${styles.optionCard} ${selected ? styles.selected : ''}`}
       onClick={onClick}
       type="button"
       aria-pressed={selected}
+      style={{ '--i': index, ...(swatch ? { '--swatch': swatch } : null) }}
     >
       {badge && <span className={styles.cardBadge}>{badge}</span>}
-      <span className={styles.cardEmoji}>{emoji}</span>
+      <span className={styles.cardThumb}>{emoji}</span>
       <span className={styles.cardLabel}>{label}</span>
       {sublabel && <span className={styles.cardSublabel}>{sublabel}</span>}
-      {selected && <span className={styles.checkMark}>✓</span>}
+      <span className={styles.checkMark} aria-hidden="true">✓</span>
     </button>
   );
 }
 
 const icon = (type, item, label, fallback) => {
   const src = presetImage(type, item);
-  return src ? <img src={src} alt={label} style={IMG_STYLE} /> : fallback;
+  return src
+    ? <img src={src} alt="" width={IMG_SIZE} height={IMG_SIZE} loading="lazy" decoding="async" />
+    : <span className={styles.cardEmoji}>{fallback}</span>;
 };
 
 const modifierLabel = (value, B) =>
@@ -41,11 +44,13 @@ function SingleChoice({ type, items, value, onChange, fallback, grid }) {
   const B = t.builder;
   return (
     <div className={grid}>
-      {items.map((item) => {
+      {items.map((item, i) => {
         const label = itemLabel(type, item, B.presets);
         return (
           <OptionCard
             key={item.id}
+            index={i}
+            swatch={item.color || undefined}
             emoji={icon(type, item, label, fallback)}
             label={label}
             sublabel={modifierLabel(item.price_modifier, B)}
@@ -78,14 +83,15 @@ export function StepSize({ sizes, pricePerKg }) {
     <div>
       <p className={styles.stepHint}>{B.sizeHint}</p>
       <div className={styles.grid3}>
-        {sizes.map((s) => {
+        {sizes.map((s, i) => {
           const kg = parseFloat(s.weight_kg);
           const price = (base * kg * (parseFloat(s.price_multiplier) || 1)).toFixed(2);
           const img = kg <= 1 ? cake1kg : kg <= 2 ? cake2kg : cake3kg;
           return (
             <OptionCard
               key={s.id}
-              emoji={<img src={img} alt={`${kg} ${B.kg}`} style={IMG_STYLE} />}
+              index={i}
+              emoji={<img src={img} alt="" width={IMG_SIZE} height={IMG_SIZE} style={{ transform: `scale(${Math.min(1.15, 0.75 + kg * 0.12)})` }} />}
               label={`${kg} ${B.kg}`}
               sublabel={`${B.from} ${price} ${CURRENCY}`}
               selected={size?.id === s.id}
@@ -124,11 +130,12 @@ export function StepDecorations({ decorations }) {
     <div>
       <p className={styles.stepHint}>{B.decorHint}</p>
       <div className={styles.grid2}>
-        {decorations.map((d) => {
+        {decorations.map((d, i) => {
           const label = itemLabel('decorations', d, B.presets);
           return (
             <OptionCard
               key={d.id}
+              index={i}
               emoji={icon('decorations', d, label, '✨')}
               label={label}
               sublabel={`+${parseFloat(d.price).toFixed(2)} ${CURRENCY}`}
@@ -152,11 +159,7 @@ export function StepText() {
   return (
     <div className={styles.textStep}>
       <p className={styles.stepHint}>{B.textHint}</p>
-      <div className={styles.textPreview}>
-        <div className={styles.cakePreviewBg}>🎂</div>
-        {cakeText && <div className={styles.cakeTextOverlay}>"{cakeText}"</div>}
-      </div>
-      <div className="form-group mt-4">
+      <div className="form-group">
         <label className="form-label" htmlFor="cake-text">{B.textLabel}</label>
         <input
           id="cake-text"
@@ -167,7 +170,7 @@ export function StepText() {
           value={cakeText}
           onChange={(e) => setCakeText(e.target.value)}
         />
-        <span className={styles.charCount}>{cakeText.length}/40</span>
+        <span className={styles.charCount} aria-live="polite">{cakeText.length}/40</span>
       </div>
     </div>
   );

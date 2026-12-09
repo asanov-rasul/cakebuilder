@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { shallow } from 'zustand/shallow';
 import useCakeStore from '../../store/cakeStore';
 import { useLang } from '../../i18n';
@@ -14,11 +15,11 @@ const FOV = 40;
 // Moves the camera so the whole cake (plate and candles included) fits the
 // canvas, whatever the size and the aspect ratio of the canvas.
 function fitCamera(camera, bounds) {
-  const target = new THREE.Vector3(0, bounds.height * 0.42, 0);
+  const target = new THREE.Vector3(0, bounds.height * 0.38, 0);
   const sphere = Math.hypot(bounds.radius, bounds.height * 0.6);
   const vFov = THREE.MathUtils.degToRad(FOV) / 2;
   const hFov = Math.atan(Math.tan(vFov) * camera.aspect);
-  const dist = (sphere / Math.sin(Math.min(vFov, hFov))) * 0.95;
+  const dist = (sphere / Math.sin(Math.min(vFov, hFov))) * 1.12;
   camera.position.copy(target).addScaledVector(VIEW_DIR, dist);
   camera.lookAt(target);
   camera.userData.baseY = camera.position.y;
@@ -53,6 +54,8 @@ export default function Cake3DViewer() {
       disposeObject(old.group); disposeObject(old.plate);
     }
     view.scene.add(view.model.group, view.model.plate);
+    view.model.group.scale.setScalar(0.97);
+    view.popStart = performance.now();
     setCakeText(view.model, useCakeStore.getState().cakeText);
     view.glow.intensity = size ? 0.25 : 0;
     view.glow.position.y = view.model.topY + 0.2;
@@ -89,25 +92,35 @@ export default function Cake3DViewer() {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.25;
+    renderer.toneMappingExposure = 1.05;
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(FOV, W / H, 0.01, 100);
 
-    scene.add(new THREE.AmbientLight(0xfff5e0, 0.65));
-    const key = new THREE.DirectionalLight(0xfff8ee, 2.0);
-    key.position.set(2.5, 4, 2.5);
+    // Soft studio reflections (glaze on the plate, sheen on the cream).
+    // RoomEnvironment ships with three.js: no extra download.
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envTex = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+    pmrem.dispose();
+    scene.environment = envTex;
+
+    // Warm sky / cocoa ground, a soft key light from above-front and a cool
+    // rim from behind that separates the cake from the background.
+    scene.add(new THREE.HemisphereLight(0xfff4e6, 0x6b4a3a, 0.55));
+    const key = new THREE.DirectionalLight(0xfff3e2, 1.9);
+    key.position.set(1.6, 4.2, 2.2);
     key.castShadow = true;
-    const shadowSize = coarse ? 512 : 1024;
+    const shadowSize = coarse ? 1024 : 2048;
     key.shadow.mapSize.set(shadowSize, shadowSize);
-    Object.assign(key.shadow.camera, { near: 0.1, far: 14, left: -2.5, right: 2.5, top: 2.5, bottom: -2.5 });
-    key.shadow.bias = -0.001;
+    Object.assign(key.shadow.camera, { near: 0.5, far: 9, left: -1.6, right: 1.6, top: 1.6, bottom: -1.6 });
+    key.shadow.bias = -0.0006;
+    key.shadow.normalBias = 0.01;
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0xc8e0ff, 0.75);
-    rim.position.set(-2, 2, -2);
+    const rim = new THREE.DirectionalLight(0xdbe8ff, 0.9);
+    rim.position.set(-2.2, 2.4, -2.6);
     scene.add(rim);
-    const fill = new THREE.PointLight(0xffe8cc, 0.28, 5);
-    fill.position.set(0, -1.2, 0);
+    const fill = new THREE.DirectionalLight(0xffe2cc, 0.35);
+    fill.position.set(-2.5, 1, 2);
     scene.add(fill);
     // One warm light for the candles. It always exists (only its intensity
     // changes) so the number of lights never changes; a changing light count
@@ -115,7 +128,7 @@ export default function Cake3DViewer() {
     const glow = new THREE.PointLight(0xff8833, 0, 0.9);
     scene.add(glow);
 
-    viewRef.current = { scene, camera, glow, model: null };
+    viewRef.current = { scene, camera, glow, model: null, popStart: 0 };
 
     // Build from the current selections: when the viewer is re-mounted
     // (e.g. after "Edit cake" on the order form) the preview must not reset.
@@ -131,17 +144,33 @@ export default function Cake3DViewer() {
     glow.position.y = model.topY + 0.2;
     fitCamera(camera, model.bounds);
 
-    // Rotation: auto-spin plus drag. Pointer events cover mouse, touch and pen.
-    let dragging = false, lastX = 0, targetRot = 0, rot = 0, time = 0, visible = true;
-    let frame;
-    const animate = () => {
+    // Rotation: drag with inertia (the cake keeps spinning and slows down
+    // after a flick), then a slow idle spin that eases back in. Pointer
+    // events cover mouse, touch and pen. No idle spin for reduced motion.
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const IDLE_SPEED = reduceMotion ? 0 : 0.25; // rad/s
+    let dragging = false, lastX = 0, lastT = 0, rot = 0, vel = IDLE_SPEED, idleSince = 0;
+    let time = 0, prev = performance.now(), visible = true, frame;
+    const animate = (now = performance.now()) => {
       frame = requestAnimationFrame(animate);
-      if (!visible) return; // off-screen: skip the work
-      time += 0.016;
-      if (!dragging) targetRot += 0.004;
-      rot += (targetRot - rot) * 0.055;
-      const { model: m } = viewRef.current;
+      if (!visible) { prev = now; return; } // off-screen: skip the work
+      const dt = Math.min(0.05, (now - prev) / 1000);
+      prev = now;
+      time += dt;
+      if (!dragging) {
+        // Friction towards the idle speed, starting 1.5 s after the last touch.
+        const target = now - idleSince > 1500 ? IDLE_SPEED : 0;
+        vel += (target - vel) * (1 - Math.exp(-dt * 2.2));
+        rot += vel * dt;
+      }
+      const { model: m, popStart } = viewRef.current;
       m.group.rotation.y = rot;
+      m.plate.rotation.y = rot;
+      if (popStart) {
+        const p = Math.min(1, (now - popStart) / 320);
+        m.group.scale.setScalar(0.97 + 0.03 * (1 - Math.pow(1 - p, 3)) + Math.sin(p * Math.PI) * 0.012);
+        if (p >= 1) viewRef.current.popStart = 0;
+      }
       for (const f of m.flames) {
         f.scale.set(1 + Math.sin(time * 8.5 + f.position.x * 12) * 0.13, 1 + Math.sin(time * 6.3) * 0.07, 1 + Math.cos(time * 7.2 + f.position.z * 11) * 0.11);
       }
@@ -151,16 +180,26 @@ export default function Cake3DViewer() {
     };
     animate();
 
-    const onDown = (e) => { dragging = true; lastX = e.clientX; };
+    const onDown = (e) => { dragging = true; lastX = e.clientX; lastT = performance.now(); vel = 0; };
     const onMove = (e) => {
       if (!dragging) return;
-      targetRot += (e.clientX - lastX) * 0.009;
-      lastX = e.clientX;
+      const now = performance.now();
+      const d = (e.clientX - lastX) * 0.009;
+      rot += d;
+      // Smoothed angular velocity, used for the flick when released.
+      vel = vel * 0.6 + (d / Math.max(0.008, (now - lastT) / 1000)) * 0.4;
+      lastX = e.clientX; lastT = now;
     };
-    const onUp = () => { dragging = false; };
+    const onUp = () => {
+      if (!dragging) return;
+      dragging = false; idleSince = performance.now();
+      if (performance.now() - lastT > 80) vel = 0; // held still before release
+      vel = THREE.MathUtils.clamp(vel, -12, 12);
+    };
     const onKey = (e) => {
-      if (e.key === 'ArrowLeft') { targetRot -= 0.4; e.preventDefault(); }
-      if (e.key === 'ArrowRight') { targetRot += 0.4; e.preventDefault(); }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        vel = e.key === 'ArrowLeft' ? -3 : 3; idleSince = performance.now(); e.preventDefault();
+      }
     };
     canvas.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove);
@@ -198,6 +237,7 @@ export default function Cake3DViewer() {
       // Free GPU memory, then the WebGL context itself; otherwise repeated
       // visits leak contexts until the browser refuses to create more.
       disposeObject(scene);
+      envTex.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       canvas.remove();

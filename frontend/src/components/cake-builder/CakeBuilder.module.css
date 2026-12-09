@@ -1,94 +1,128 @@
-.wrap { display: flex; flex-direction: column; gap: 0; }
-
-/* Step nav */
-.stepNav {
-  display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 20px; justify-content: center;
-}
-.stepPill {
-  display: flex; align-items: center; gap: 6px;
-  padding: 7px 14px; border-radius: var(--radius-full);
-  font-size: 13px; font-weight: 500;
-  border: 1.5px solid var(--gray-200); background: var(--white);
-  color: var(--gray-400); cursor: default;
-  transition: all 0.15s;
-}
-.stepPill:disabled { opacity: 0.5; }
-.pillActive { border-color: var(--rose); color: var(--rose); background: var(--rose-light); }
-.pillDone { border-color: var(--sage); color: var(--sage); background: var(--sage-light); cursor: pointer; }
-.pillDone:hover { opacity: 0.8; }
-.pillEmoji { font-size: 14px; }
-@media (max-width: 500px) { .pillLabel { display: none; } .stepPill { padding: 8px 12px; } }
-
-/* Two-column main layout */
-.mainLayout {
+/* Builder: big 3D stage + step panel. Mobile: the stage stays at the top,
+   options scroll under it, price and "Next" sit in a bar under the thumb. */
+.wrap {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr);
+  gap: 28px;
   align-items: start;
-}
-@media (max-width: 700px) {
-  .mainLayout { grid-template-columns: 1fr; }
+  --viewer-h: clamp(420px, calc(100vh - 190px), 720px);
 }
 
-/* Viewer column */
-.viewerCol {
-  position: sticky;
-  top: 80px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
+/* 3D stage */
+.stage { position: sticky; top: 20px; }
 
-.priceTag {
-  display: flex; align-items: center; justify-content: space-between;
-  background: var(--white); border: 1px solid var(--gray-100);
-  border-radius: var(--radius-lg); padding: 14px 18px;
-  box-shadow: var(--shadow-sm);
-}
-.priceTagLabel { font-size: 13px; color: var(--gray-400); font-weight: 500; }
-.priceTagValue {
-  font-family: var(--font-display); font-size: 28px;
-  font-weight: 400; color: var(--chocolate); line-height: 1;
-}
+/* Step panel */
+.panel { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 
-/* Step column */
-.stepCol { display: flex; flex-direction: column; gap: 14px; }
+.stepNav {
+  display: flex; gap: 6px;
+  overflow-x: auto; scrollbar-width: none;
+  padding: 2px; margin: -2px;
+  scroll-snap-type: x proximity;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  padding-right: 24px;
+}
+.stepNav::-webkit-scrollbar { display: none; }
+.stepPill {
+  flex: 0 0 auto;
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 6px 12px 6px 6px; border-radius: var(--radius-full);
+  font: 600 13px/1 var(--font-body);
+  border: 1.5px solid var(--gray-200); background: var(--surface);
+  color: var(--gray-400); cursor: default;
+  scroll-snap-align: start;
+  transition: background-color .2s, border-color .2s, color .2s, transform .2s var(--ease-out);
+}
+.stepPill:disabled { opacity: .55; }
+.pillNum {
+  width: 22px; height: 22px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--gray-100); font-size: 11px; font-weight: 700;
+  transition: inherit;
+}
+.pillActive { border-color: var(--berry); color: var(--berry); background: var(--berry-soft); }
+.pillActive .pillNum { background: var(--berry); color: var(--on-accent); }
+.pillDone { border-color: transparent; color: var(--chocolate-mid); background: var(--pistachio-soft); cursor: pointer; }
+.pillDone .pillNum { background: var(--pistachio); color: var(--on-accent); }
+.pillDone:hover { transform: translateY(-1px); }
 
 .stepContent {
-  background: var(--white); border-radius: var(--radius-xl);
+  background: var(--surface); border-radius: var(--radius-xl);
   border: 1px solid var(--gray-100); box-shadow: var(--shadow);
   padding: 24px;
+  animation: stepIn .38s var(--ease-out);
 }
-.stepHeader { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
-.stepTitle { font-size: 20px; font-weight: 400; color: var(--chocolate); }
+@keyframes stepIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+.stepHeader { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.stepIcon {
+  width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 20px;
+  background: var(--cream-100);
+}
+.stepTitle { font-size: 24px; font-weight: 500; color: var(--chocolate); }
 .optionalTag {
-  font-size: 11px; font-weight: 500; padding: 3px 10px;
-  background: var(--caramel-light); color: var(--caramel);
+  font-size: 11px; font-weight: 600; padding: 4px 10px;
+  background: var(--caramel-light); color: var(--chocolate-mid);
   border-radius: var(--radius-full); margin-left: auto;
 }
 
-.navBtns {
-  display: flex; gap: 10px; justify-content: flex-end;
+/* Price + navigation */
+.actionBar {
+  position: sticky; bottom: 16px; z-index: 5;
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 12px 12px 20px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--gray-100); border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
 }
+.priceBox { display: flex; flex-direction: column; margin-right: auto; min-width: 0; }
+.priceLabel { font-size: 11px; font-weight: 600; color: var(--gray-400); text-transform: uppercase; letter-spacing: .08em; }
+.priceValue { font-family: var(--font-display); font-size: 28px; line-height: 1.1; color: var(--chocolate); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.priceValue small { font-family: var(--font-body); font-size: 13px; font-weight: 600; color: var(--gray-400); }
+.backBtn { padding: 12px 16px; gap: 6px; }
+.nextBtn { padding: 13px 22px; font-size: 15px; font-weight: 600; border-radius: var(--radius-lg); }
 
-/* On mobile: show viewer above steps */
-@media (max-width: 700px) {
-  .viewerCol { position: static; }
-}
-
-/* Placeholder while the 3D viewer chunk loads (same size as the viewer). */
-.viewerFallback {
-  height: 340px;
-  border-radius: var(--radius-xl);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: radial-gradient(ellipse at 40% 30%, #fff8f0 0%, #fdf0e8 40%, #f5e6d8 100%);
-}
+/* Placeholder while the 3D chunk loads (same size as the viewer). */
+.viewerFallback { height: var(--viewer-h); border-radius: var(--radius-xl); }
 
 /* Picture shown instead of the 3D view when WebGL is unavailable. */
+.viewerFallback:has(.preview2d) {
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at 40% 30%, var(--stage-1) 0%, var(--stage-2) 45%, var(--stage-3) 100%);
+}
 .preview2d {
   display: flex; flex-direction: column; align-items: center; gap: 12px;
   padding: 24px; text-align: center; font-size: 13px; color: var(--gray-500);
   max-width: 280px;
+}
+
+@media (max-width: 1100px) {
+  .wrap { grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr); gap: 20px; }
+}
+
+@media (max-width: 860px) {
+  .wrap { grid-template-columns: 1fr; gap: 14px; --viewer-h: max(240px, 40vh); padding-bottom: 84px; }
+  .stage {
+    top: 0; z-index: 6;
+    margin: 0 -16px; padding: 8px 16px 10px;
+    background: linear-gradient(var(--cream) 85%, transparent);
+  }
+  .stepContent { padding: 18px; }
+  .stepTitle { font-size: 21px; }
+  .actionBar {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0; border-bottom: 0;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  }
+  .priceValue { font-size: 24px; }
+}
+@media (max-width: 420px) {
+  .backText { display: none; }
+  .pillLabel { display: none; }
+  .stepPill { padding: 6px; }
+  .pillActive .pillLabel { display: inline; }
+  .pillActive { padding-right: 12px; }
 }

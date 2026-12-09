@@ -3,6 +3,7 @@ import useCakeStore from '../../store/cakeStore';
 import { StepShape, StepSize, StepFilling, StepCream, StepDecorations, StepText } from './Steps';
 import { useLang } from '../../i18n';
 import ErrorBoundary from '../ErrorBoundary';
+import useAnimatedNumber from '../../utils/useAnimatedNumber';
 import { presetImage } from './menuPresets';
 import cakeImg from '../../assets/cake-2kg.png';
 import styles from './CakeBuilder.module.css';
@@ -26,6 +27,9 @@ function Preview2D() {
   );
 }
 
+// Button texts carry arrows/emoji for older screens; the bar draws its own.
+const plain = (txt) => txt.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
+
 const STEP_EMOJIS = ['🔵', '⚖️', '🍫', '🧁', '🍓', '✍️'];
 const BUILDER_STEPS = 6;
 
@@ -39,6 +43,7 @@ export default function CakeBuilder({ config }) {
   const price = useCakeStore((s) => s.calculatePrice());
   const { t } = useLang();
   const B = t.builder;
+  const shownPrice = useAnimatedNumber(price);
 
   // A step is only required when the shop offers options for it; the server
   // applies the same rule (backend/src/services/pricing.js).
@@ -61,65 +66,63 @@ export default function CakeBuilder({ config }) {
 
   return (
     <div className={styles.wrap}>
-      <nav className={styles.stepNav} aria-label={t.shop.step}>
-        {B.steps.map((label, i) => {
-          const n = i + 1;
-          const isActive = n === step;
-          const isDone = n < step;
-          return (
-            <button
-              key={n}
-              className={`${styles.stepPill} ${isActive ? styles.pillActive : ''} ${isDone ? styles.pillDone : ''}`}
-              onClick={() => isDone && goToStep(n)}
-              disabled={n > step}
-              aria-current={isActive ? 'step' : undefined}
-              aria-label={`${n}. ${label}`}
-            >
-              <span className={styles.pillEmoji} aria-hidden="true">{isDone ? '✓' : STEP_EMOJIS[i]}</span>
-              <span className={styles.pillLabel}>{label}</span>
-            </button>
-          );
-        })}
-      </nav>
-
-      <div className={styles.mainLayout}>
-        <div className={styles.viewerCol}>
-          <ErrorBoundary fallback={<Preview2D />}>
-            <Suspense fallback={<div className={styles.viewerFallback}><div className="spinner" /></div>}>
-              <Cake3DViewer />
-            </Suspense>
-          </ErrorBoundary>
-          <div className={styles.priceTag}>
-            <span className={styles.priceTagLabel}>{B.yourCake}</span>
-            <span className={styles.priceTagValue} aria-live="polite">{price.toFixed(2)} TMT</span>
-          </div>
-        </div>
-
-        <div className={styles.stepCol}>
-          <div className={styles.stepContent}>
-            <div className={styles.stepHeader}>
-              <h2 className={styles.stepTitle}>
-                <span aria-hidden="true">{STEP_EMOJIS[step - 1]}&nbsp;</span>{B.steps[step - 1]}
-              </h2>
-              {step >= 5 && <span className={styles.optionalTag}>{B.optional}</span>}
-            </div>
-            {renderStep()}
-          </div>
-
-          <div className={styles.navBtns}>
-            {step > 1 && (
-              <button className="btn btn-outline" onClick={prevStep}>{B.back}</button>
-            )}
-            <button
-              className="btn btn-primary"
-              onClick={nextStep}
-              disabled={!canNext}
-            >
-              {isLastBuilderStep ? B.reviewOrder : B.continue}
-            </button>
-          </div>
-        </div>
+      <div className={styles.stage}>
+        <ErrorBoundary fallback={<Preview2D />}>
+          <Suspense fallback={<div className={`${styles.viewerFallback} skeleton`} aria-busy="true" />}>
+            <Cake3DViewer />
+          </Suspense>
+        </ErrorBoundary>
       </div>
+
+      <section className={styles.panel} aria-labelledby="step-title">
+        <nav className={styles.stepNav} aria-label={t.shop.step}>
+          {B.steps.map((label, i) => {
+            const n = i + 1;
+            const isActive = n === step;
+            const isDone = n < step;
+            return (
+              <button
+                key={n}
+                className={`${styles.stepPill} ${isActive ? styles.pillActive : ''} ${isDone ? styles.pillDone : ''}`}
+                onClick={() => isDone && goToStep(n)}
+                disabled={n > step}
+                aria-current={isActive ? 'step' : undefined}
+                aria-label={`${n}. ${label}`}
+              >
+                <span className={styles.pillNum} aria-hidden="true">{isDone ? '✓' : n}</span>
+                <span className={styles.pillLabel}>{label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className={styles.stepContent} key={step}>
+          <div className={styles.stepHeader}>
+            <span className={styles.stepIcon} aria-hidden="true">{STEP_EMOJIS[step - 1]}</span>
+            <h2 className={styles.stepTitle} id="step-title">{B.steps[step - 1]}</h2>
+            {step >= 5 && <span className={styles.optionalTag}>{B.optional}</span>}
+          </div>
+          {renderStep()}
+        </div>
+
+        <div className={styles.actionBar}>
+          <div className={styles.priceBox}>
+            <span className={styles.priceLabel}>{t.shop.total}</span>
+            <span className={styles.priceValue} aria-live="polite" aria-atomic="true">
+              <span className="sr-only">{price.toFixed(2)} TMT</span>
+              <span aria-hidden="true">{shownPrice.toFixed(2)} <small>TMT</small></span>
+            </span>
+          </div>
+          {step > 1 && (
+            <button className={`btn btn-outline ${styles.backBtn}`} onClick={prevStep} aria-label={plain(B.back)}>
+              <span aria-hidden="true">←</span><span className={styles.backText}>{plain(B.back)}</span>
+            </button>
+          )}
+          <button className={`btn btn-primary ${styles.nextBtn}`} onClick={nextStep} disabled={!canNext}>
+            {plain(isLastBuilderStep ? B.reviewOrder : t.shop.next)} <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      </section>
     </div>
   );
 }

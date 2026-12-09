@@ -85,6 +85,10 @@ const isSquareShape = (shape) => {
 
 /* ── Instanced pieces ──────────────────────────────────────────────────── */
 const std = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, ...opts });
+// Cream: soft velvety sheen at grazing angles, like whipped butter cream.
+const creamMat = (color, opts = {}) => new THREE.MeshPhysicalMaterial({
+  color, sheen: 0.6, sheenRoughness: 0.45, sheenColor: 0xffffff, ...opts,
+});
 const dummy = new THREE.Object3D();
 
 // Collects many copies of the same piece and turns each kind into one
@@ -362,8 +366,8 @@ export function buildCakeModel(state) {
   // Cream coat, top and drips.
   const topY = cream ? totalH + 0.012 : totalH;
   if (cream) {
-    const sideMat = std(cC.side, { roughness: 0.52 });
-    const topMat = std(cC.top, { roughness: 0.42, metalness: 0.04 });
+    const sideMat = creamMat(cC.side, { roughness: 0.55 });
+    const topMat = creamMat(cC.top, { roughness: 0.45, clearcoat: 0.15, clearcoatRoughness: 0.5 });
     if (isSquare) {
       const pw = radius * 2 + 0.028;
       [[0, radius + 0.014, 0], [0, -(radius + 0.014), Math.PI], [radius + 0.014, 0, Math.PI / 2], [-(radius + 0.014), 0, -Math.PI / 2]]
@@ -401,7 +405,7 @@ export function buildCakeModel(state) {
     top.receiveShadow = true;
     group.add(top);
 
-    const dripMaterial = () => std(cC.drip, { roughness: 0.38, metalness: 0.04 });
+    const dripMaterial = () => creamMat(cC.drip, { roughness: 0.32, clearcoat: 0.4, clearcoatRoughness: 0.3 });
     const dripPiece = () => ({ geometry: new THREE.CylinderGeometry(0.014, 0.007, 1, 8), material: dripMaterial() });
     const dripBall = () => ({ geometry: new THREE.SphereGeometry(0.016, 8, 8), material: dripMaterial() });
     const dr = seededRandom('drips');
@@ -466,15 +470,21 @@ export function buildCakeModel(state) {
 
   // Plate: top surface at y = 0, where the cake stands.
   const plate = new THREE.Group();
-  const pr = isSquare ? radius * 1.52 : radius + 0.12;
-  const plateMat = std(0xfafafa, { roughness: 0.5 });
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(pr, 72), plateMat);
-  disc.rotation.x = -Math.PI / 2; disc.receiveShadow = true;
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(pr, pr * 0.93, 0.028, 72, 1, true), std(0xf0f0f0, { roughness: 0.55 }));
-  band.position.y = -0.014;
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(pr - 0.01, 0.010, 8, 72), std(0xe8e8e8, { roughness: 0.5 }));
-  rim.rotation.x = Math.PI / 2;
-  plate.add(disc, band, rim);
+  const pr = isSquare ? radius * 1.62 : radius * 1.12 + 0.08;
+  // Glazed ceramic: flat well, raised lip, a foot underneath (lathe profile).
+  const ceramic = new THREE.MeshPhysicalMaterial({
+    color: 0xfbf7f1, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12, side: THREE.DoubleSide,
+  });
+  const profile = [
+    [0, 0], [pr * 0.9, 0], [pr * 0.96, 0.012], [pr, 0.03], [pr + 0.012, 0.034], [pr + 0.016, 0.026],
+    [pr * 0.96, 0.002], [pr * 0.9, -0.018], [pr * 0.62, -0.026], [pr * 0.6, -0.044], [pr * 0.56, -0.046], [0, -0.03],
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  const dish = new THREE.Mesh(new THREE.LatheGeometry(profile, 96), ceramic);
+  dish.receiveShadow = true; dish.castShadow = true;
+  // Invisible floor that only shows the soft shadow of the plate and cake.
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(pr * 2.6, 48), new THREE.ShadowMaterial({ opacity: 0.16 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -0.046; floor.receiveShadow = true;
+  plate.add(dish, floor);
 
   return {
     group, plate, flames,

@@ -6,6 +6,7 @@ import CakeBuilder from '../components/cake-builder/CakeBuilder';
 import OrderForm from '../components/cake-builder/OrderForm';
 import { useLang, LangSwitcher } from '../i18n';
 import useDocumentTitle from '../utils/useDocumentTitle';
+import useTheme from '../utils/useTheme';
 import styles from './ShopPage.module.css';
 
 const BUILDER_STEPS = 6;
@@ -23,6 +24,7 @@ export default function ShopPage() {
   const step = useCakeStore((s) => s.step);
   const { t } = useLang();
   const S = t.shop;
+  const { theme, toggle: toggleTheme } = useTheme();
 
   // Loads the shop. A free Render instance sleeps when idle and needs up to a
   // minute to wake: after a few seconds the customer is told so, and network
@@ -75,9 +77,25 @@ export default function ShopPage() {
   const progressLabel = isOrderForm ? S.almostDone : `${S.step} ${step} ${S.of} ${BUILDER_STEPS}`;
 
   if (loading) return (
-    <div className={styles.loading}>
-      <div className="spinner" style={{ width: 32, height: 32 }} />
-      <p role="status">{waking ? S.waking : S.loading}</p>
+    <div className={styles.page} aria-busy="true">
+      <header className={styles.header}>
+        <div className={styles.headerInner}>
+          <div className={styles.shopBrand}>
+            <div className={`${styles.shopAvatar} skeleton`} />
+            <div className="skeleton" style={{ width: 140, height: 18 }} />
+          </div>
+        </div>
+      </header>
+      <main className={styles.main}>
+        <div className={styles.skeletonLayout}>
+          <div className={`skeleton ${styles.skeletonStage}`} />
+          <div className={styles.skeletonPanel}>
+            <div className="skeleton" style={{ height: 34, borderRadius: 999 }} />
+            <div className={`skeleton ${styles.skeletonCard}`} />
+          </div>
+        </div>
+        <p role="status" className={styles.loadingText}>{waking ? S.waking : S.loading}</p>
+      </main>
     </div>
   );
 
@@ -123,15 +141,23 @@ export default function ShopPage() {
               {config.shop.city && <div className={styles.shopCity}>{config.shop.city}</div>}
             </div>
           </div>
-          <LangSwitcher />
+          <div className={styles.headerRight}>
+            <span className={styles.progressLabel}>{progressLabel}</span>
+            <LangSwitcher />
+            <button type="button" className={styles.themeBtn} onClick={toggleTheme}
+              aria-label={theme === 'dark' ? S.themeLight : S.themeDark}
+              title={theme === 'dark' ? S.themeLight : S.themeDark}>
+              <span aria-hidden="true">{theme === 'dark' ? '☀' : '☾'}</span>
+            </button>
+          </div>
         </div>
-        <div className={styles.progressWrap}>
-          <div className={styles.progressBar} style={{ width: `${progressPct}%` }} />
+        <div className={styles.progressTrack} role="progressbar" aria-label={progressLabel}
+          aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progressPct)}>
+          <div className={styles.progressFill} style={{ transform: `scaleX(${progressPct / 100})` }} />
         </div>
-        <div className={styles.progressLabel}>{progressLabel}</div>
       </header>
 
-      <main className={styles.main}>
+      <main className={`${styles.main} ${isOrderForm ? styles.mainNarrow : ''}`}>
         {isOrderForm
           ? <OrderForm shopId={config.shop.id} shopName={config.shop.name} onOrderPlaced={setOrderComplete} onPricesChanged={refreshConfig} onBack={() => useCakeStore.getState().prevStep()} />
           : <CakeBuilder config={config} />
