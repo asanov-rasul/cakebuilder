@@ -4,6 +4,7 @@ import useCakeStore from '../../store/cakeStore';
 import { orderAPI } from '../../utils/api';
 import { useLang } from '../../i18n';
 import { localDateAfter } from '../../utils/dates';
+import { itemLabel } from './menuPresets';
 import styles from './OrderForm.module.css';
 
 export default function OrderForm({ shopId, shopName, onOrderPlaced, onPricesChanged, onBack }) {
@@ -71,11 +72,11 @@ export default function OrderForm({ shopId, shopName, onOrderPlaced, onPricesCha
         <h3 className={styles.summaryTitle}>{O.summary}</h3>
         <div className={styles.summaryGrid}>
           {[
-            { l: O.shape,       v: shape?.name },
-            { l: O.size,        v: size ? `${size.weight_kg} kg` : '—' },
-            { l: O.filling,     v: filling?.name || '—' },
-            { l: O.cream,       v: cream?.name || '—' },
-            { l: O.decorations, v: decorations.length ? decorations.map(d => d.name).join(', ') : O.none },
+            { l: O.shape,       v: shape ? itemLabel('shapes', shape, t.builder.presets) : '—' },
+            { l: O.size,        v: size ? `${parseFloat(size.weight_kg)} ${t.builder.kg}` : '—' },
+            { l: O.filling,     v: filling ? itemLabel('fillings', filling, t.builder.presets) : '—' },
+            { l: O.cream,       v: cream ? itemLabel('creams', cream, t.builder.presets) : '—' },
+            { l: O.decorations, v: decorations.length ? decorations.map(d => itemLabel('decorations', d, t.builder.presets)).join(', ') : O.none },
             { l: O.text,        v: cakeText || O.none },
           ].map(r => (
             <div key={r.l} className={styles.summaryRow}>
@@ -94,41 +95,44 @@ export default function OrderForm({ shopId, shopName, onOrderPlaced, onPricesCha
         <h3 className={styles.formTitle}>{O.deliveryTitle}</h3>
         <form onSubmit={handleSubmit} className={styles.form}>
           {/* Honeypot for bots: hidden from people and screen readers. */}
-          <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true"
-            style={{ position: 'absolute', left: '-10000px', width: 1, height: 1, opacity: 0 }}
-            value={form.website}
-            onChange={e => setForm({ ...form, website: e.target.value })} />
+          <div aria-hidden="true" style={{ position: 'absolute', left: '-10000px', width: 1, height: 1, overflow: 'hidden' }}>
+            <input type="text" name="website" tabIndex={-1} autoComplete="off"
+              value={form.website}
+              onChange={e => setForm({ ...form, website: e.target.value })} />
+          </div>
           <div className={styles.formRow}>
             <div className="form-group">
-              <label className="form-label">{O.yourName}</label>
-              <input className="form-input" type="text" required placeholder="Анна Иванова"
+              <label className="form-label" htmlFor="order-name">{O.yourName}</label>
+              <input id="order-name" className="form-input" type="text" required maxLength={100}
+                autoComplete="name" placeholder={O.namePlaceholder}
                 value={form.customer_name}
                 onChange={e => setForm({ ...form, customer_name: e.target.value })} />
             </div>
             <div className="form-group">
-              <label className="form-label">{O.phone}</label>
-              <input className="form-input" type="tel" required placeholder="+7 999 000-00-00"
+              <label className="form-label" htmlFor="order-phone">{O.phone}</label>
+              <input id="order-phone" className="form-input" type="tel" required maxLength={32}
+                autoComplete="tel" inputMode="tel" placeholder={O.phonePlaceholder}
                 value={form.customer_phone}
                 onChange={e => setForm({ ...form, customer_phone: e.target.value })} />
             </div>
           </div>
           <div className={styles.formRow}>
             <div className="form-group">
-              <label className="form-label">{O.deliveryDate}</label>
-              <input className="form-input" type="date" min={minDate} max={maxDate}
+              <label className="form-label" htmlFor="order-date">{O.deliveryDate}</label>
+              <input id="order-date" className="form-input" type="date" min={minDate} max={maxDate}
                 value={form.delivery_date}
                 onChange={e => setForm({ ...form, delivery_date: e.target.value })} />
             </div>
             <div className="form-group">
-              <label className="form-label">{O.deliveryTime}</label>
-              <input className="form-input" type="time"
+              <label className="form-label" htmlFor="order-time">{O.deliveryTime}</label>
+              <input id="order-time" className="form-input" type="time"
                 value={form.delivery_time}
                 onChange={e => setForm({ ...form, delivery_time: e.target.value })} />
             </div>
           </div>
           <div className="form-group">
-            <label className="form-label">{O.notes}</label>
-            <textarea className="form-input" placeholder={O.notesPlaceholder}
+            <label className="form-label" htmlFor="order-notes">{O.notes}</label>
+            <textarea id="order-notes" className="form-input" maxLength={2000} placeholder={O.notesPlaceholder}
               value={form.comment}
               onChange={e => setForm({ ...form, comment: e.target.value })} />
           </div>
@@ -136,8 +140,8 @@ export default function OrderForm({ shopId, shopName, onOrderPlaced, onPricesCha
             <button type="button" className="btn btn-ghost" onClick={onBack || (() => window.history.back())}>
               {O.editCake}
             </button>
-            <button type="submit" className="btn btn-primary btn-lg" disabled={loading}>
-              {loading ? <span className="spinner" /> : `${O.placeOrder} · ${price.toFixed(2)} TMT`}
+            <button type="submit" className="btn btn-primary btn-lg" disabled={loading} aria-busy={loading}>
+              {loading ? <><span className="spinner" /><span className="sr-only">{O.sending}</span></> : `${O.placeOrder} · ${price.toFixed(2)} TMT`}
             </button>
           </div>
         </form>

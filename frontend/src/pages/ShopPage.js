@@ -5,6 +5,7 @@ import useCakeStore from '../store/cakeStore';
 import CakeBuilder from '../components/cake-builder/CakeBuilder';
 import OrderForm from '../components/cake-builder/OrderForm';
 import { useLang, LangSwitcher } from '../i18n';
+import useDocumentTitle from '../utils/useDocumentTitle';
 import styles from './ShopPage.module.css';
 
 const BUILDER_STEPS = 6;
@@ -55,6 +56,8 @@ export default function ShopPage() {
 
     return () => { cancelled = true; clearTimeout(wakeTimer); clearTimeout(retryTimer); };
   }, [slug, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useDocumentTitle(config?.shop?.name);
 
   // The customer's selections are kept only for this shop.
   useEffect(() => () => reset(), [slug, reset]);

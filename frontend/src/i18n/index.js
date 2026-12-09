@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import ru from './ru';
 import tk from './tk';
 import en from './en';
@@ -21,6 +21,9 @@ export function LangProvider({ children }) {
 
   const t = LANGS[lang] || LANGS.ru;
 
+  // Screen readers and the browser's spell-check/translate follow <html lang>.
+  useEffect(() => { document.documentElement.lang = LANGS[lang] ? lang : 'ru'; }, [lang]);
+
   return (
     <LangContext.Provider value={{ lang, setLang, t, LANG_NAMES }}>
       {children}
@@ -38,11 +41,13 @@ export function useLang() {
 export function LangSwitcher({ className = '' }) {
   const { lang, setLang, LANG_NAMES } = useLang();
   return (
-    <div style={{ display: 'flex', gap: 4 }} className={className}>
+    <div style={{ display: 'flex', gap: 4 }} className={className} role="group" aria-label="Language / Язык / Dil">
       {Object.keys(LANG_NAMES).map(l => (
         <button
           key={l}
           onClick={() => setLang(l)}
+          aria-pressed={lang === l}
+          lang={l}
           style={{
             padding: '4px 10px',
             borderRadius: 20,

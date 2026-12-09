@@ -61,7 +61,7 @@ export default function CakeBuilder({ config }) {
 
   return (
     <div className={styles.wrap}>
-      <div className={styles.stepNav}>
+      <nav className={styles.stepNav} aria-label={t.shop.step}>
         {B.steps.map((label, i) => {
           const n = i + 1;
           const isActive = n === step;
@@ -72,13 +72,15 @@ export default function CakeBuilder({ config }) {
               className={`${styles.stepPill} ${isActive ? styles.pillActive : ''} ${isDone ? styles.pillDone : ''}`}
               onClick={() => isDone && goToStep(n)}
               disabled={n > step}
+              aria-current={isActive ? 'step' : undefined}
+              aria-label={`${n}. ${label}`}
             >
-              <span className={styles.pillEmoji}>{isDone ? '✓' : STEP_EMOJIS[i]}</span>
+              <span className={styles.pillEmoji} aria-hidden="true">{isDone ? '✓' : STEP_EMOJIS[i]}</span>
               <span className={styles.pillLabel}>{label}</span>
             </button>
           );
         })}
-      </div>
+      </nav>
 
       <div className={styles.mainLayout}>
         <div className={styles.viewerCol}>
@@ -89,7 +91,7 @@ export default function CakeBuilder({ config }) {
           </ErrorBoundary>
           <div className={styles.priceTag}>
             <span className={styles.priceTagLabel}>{B.yourCake}</span>
-            <span className={styles.priceTagValue}>{price.toFixed(2)} TMT</span>
+            <span className={styles.priceTagValue} aria-live="polite">{price.toFixed(2)} TMT</span>
           </div>
         </div>
 
@@ -97,7 +99,7 @@ export default function CakeBuilder({ config }) {
           <div className={styles.stepContent}>
             <div className={styles.stepHeader}>
               <h2 className={styles.stepTitle}>
-                {STEP_EMOJIS[step - 1]}&nbsp;{B.steps[step - 1]}
+                <span aria-hidden="true">{STEP_EMOJIS[step - 1]}&nbsp;</span>{B.steps[step - 1]}
               </h2>
               {step >= 5 && <span className={styles.optionalTag}>{B.optional}</span>}
             </div>
