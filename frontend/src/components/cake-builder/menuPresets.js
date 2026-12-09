@@ -29,6 +29,12 @@ const ALIASES = {
     ['buttercream', ['butter', 'сливоч', 'kaýmak']],
   ],
   decorations: [
+    ['macarons', ['macaron', 'макарун', 'макарон', 'makaron']],
+    ['meringue', ['meringue', 'безе', 'меренг', 'beze']],
+    ['mint', ['mint', 'мят', 'narpyz']],
+    ['cream_flowers', ['flower', 'цветы', 'цветоч', 'gül']],
+    ['topper', ['topper', 'топпер', 'цифр', 'number']],
+    ['gold', ['gold', 'золот', 'altyn']],
     ['fruits', ['fruit', 'фрукт', 'miwe']],
     ['berries', ['berr', 'ягод']],
     ['chocolate_pieces', ['chocolate', 'шоколад', 'şokolad']],
@@ -51,6 +57,8 @@ const DEFAULT_NAMES = new Set([
   'buttercream', 'chocolate cream', 'vanilla cream', 'сливочный крем', 'шоколадный крем', 'ванильный крем',
   'fresh fruits', 'berries', 'chocolate pieces', 'custom figures', 'свежие фрукты', 'ягоды',
   'шоколадные кусочки', 'кусочки шоколада', 'фигурки',
+  'macarons', 'meringue kisses', 'fresh mint', 'cream flowers', 'number topper', 'edible gold',
+  'макаруны', 'безе', 'мята', 'цветы из крема', 'топпер с цифрой', 'пищевое золото',
 ]);
 
 export function presetKey(type, item) {

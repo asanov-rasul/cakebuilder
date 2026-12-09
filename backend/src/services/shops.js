@@ -14,7 +14,9 @@ async function seedDefaultMenu(client, shopId) {
   await client.query(`INSERT INTO shop_creams (shop_id, name, price_modifier, sort_order) VALUES
     ($1,'Сливочный крем',0,1),($1,'Шоколадный крем',3,2),($1,'Ванильный крем',2,3)`, [shopId]);
   await client.query(`INSERT INTO shop_decorations (shop_id, name, price, sort_order) VALUES
-    ($1,'Свежие фрукты',8,1),($1,'Ягоды',6,2),($1,'Шоколадные кусочки',5,3),($1,'Фигурки',15,4)`, [shopId]);
+    ($1,'Свежие фрукты',8,1),($1,'Ягоды',6,2),($1,'Шоколадные кусочки',5,3),($1,'Фигурки',15,4),
+    ($1,'Макаруны',10,5),($1,'Безе',6,6),($1,'Цветы из крема',9,7),($1,'Мята',3,8),
+    ($1,'Топпер с цифрой',7,9),($1,'Пищевое золото',12,10)`, [shopId]);
 }
 
 // Whether a shop may show its storefront and accept orders.

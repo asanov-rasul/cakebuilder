@@ -106,6 +106,7 @@ const en = {
       chocolate: 'Chocolate', vanilla: 'Vanilla', strawberry: 'Strawberry', red_velvet: 'Red Velvet',
       buttercream: 'Buttercream', chocolate_cream: 'Chocolate Cream', vanilla_cream: 'Vanilla Cream',
       fruits: 'Fresh Fruits', berries: 'Berries', chocolate_pieces: 'Chocolate Pieces', figures: 'Figures',
+      macarons: 'Macarons', meringue: 'Meringue kisses', mint: 'Fresh mint', cream_flowers: 'Cream flowers', topper: 'Number topper', gold: 'Edible gold',
     },
     steps: ['Shape', 'Size', 'Filling', 'Cream', 'Decorations', 'Custom Text'],
     yourCake: 'Your cake',

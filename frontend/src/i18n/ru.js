@@ -111,6 +111,7 @@ const ru = {
       chocolate: 'Шоколад', vanilla: 'Ваниль', strawberry: 'Клубника', red_velvet: 'Красный бархат',
       buttercream: 'Сливочный крем', chocolate_cream: 'Шоколадный крем', vanilla_cream: 'Ванильный крем',
       fruits: 'Свежие фрукты', berries: 'Ягоды', chocolate_pieces: 'Шоколадные кусочки', figures: 'Фигурки',
+      macarons: 'Макаруны', meringue: 'Безе', mint: 'Мята', cream_flowers: 'Цветы из крема', topper: 'Топпер с цифрой', gold: 'Пищевое золото',
     },
     steps: ['Форма', 'Размер', 'Начинка', 'Крем', 'Украшения', 'Надпись'],
     yourCake: 'Ваш торт',

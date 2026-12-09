@@ -106,6 +106,7 @@ const tk = {
       chocolate: 'Şokolad', vanilla: 'Wanil', strawberry: 'Ýertudana', red_velvet: 'Gyzyl barhat',
       buttercream: 'Kaýmak krem', chocolate_cream: 'Şokolad krem', vanilla_cream: 'Wanil krem',
       fruits: 'Täze miweler', berries: 'Ýabany miweler', chocolate_pieces: 'Şokolad bölejikleri', figures: 'Şekiller',
+      macarons: 'Makaronlar', meringue: 'Beze', mint: 'Narpyz', cream_flowers: 'Kremden güller', topper: 'Sanly topper', gold: 'Iýmit altyny',
     },
     steps: ['Görnüş', 'Ululyk', 'Doldurma', 'Krem', 'Bezeg', 'Ýazgy'],
     yourCake: 'Tortuňyz',
