@@ -153,6 +153,8 @@ const en = {
     editCake: '← Edit cake',
     placeOrder: 'Place order',
     errorPlace: 'Failed to place order',
+    pricesChanged: 'The shop has updated its prices. New total: {total}. Please review and send again.',
+    itemGone: 'Some of your choices are no longer available, please choose again.',
   },
 
   shop: {
@@ -168,6 +170,9 @@ const en = {
     step: 'Step',
     of: 'of',
     almostDone: 'Almost done!',
+    waking: 'The server is waking up, this can take up to a minute…',
+    networkError: 'Could not reach the server. Check your connection.',
+    retry: 'Try again',
   },
 
   dashboard: {

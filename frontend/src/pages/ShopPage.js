@@ -14,6 +14,8 @@ export default function ShopPage() {
   const [config, setConfig] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [waking, setWaking] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [orderComplete, setOrderComplete] = useState(null);
   const setShopConfig = useCakeStore((s) => s.setShopConfig);
   const reset = useCakeStore((s) => s.reset);
@@ -21,21 +23,48 @@ export default function ShopPage() {
   const { t } = useLang();
   const S = t.shop;
 
+  // Loads the shop. A free Render instance sleeps when idle and needs up to a
+  // minute to wake: after a few seconds the customer is told so, and network
+  // errors (no response at all) are retried instead of shown as "not found".
   useEffect(() => {
-    loadShop();
-    return () => reset();
-  }, [slug]);
+    let cancelled = false; // a newer slug/attempt wins over a slow old request
+    let retryTimer;
+    setLoading(true);
+    setError(null);
+    setWaking(false);
+    const wakeTimer = setTimeout(() => !cancelled && setWaking(true), 4000);
 
-  const loadShop = async () => {
-    try {
-      const res = await shopAPI.getConfig(slug);
-      setConfig(res.data);
-      setShopConfig(res.data);
-    } catch (err) {
-      setError(err.response?.data?.error || S.notFound);
-    } finally {
-      setLoading(false);
-    }
+    const load = async (tries) => {
+      try {
+        const res = await shopAPI.getConfig(slug);
+        if (cancelled) return;
+        setConfig(res.data);
+        setShopConfig(res.data);
+        setLoading(false);
+      } catch (err) {
+        if (cancelled) return;
+        if (!err.response && tries < 4) {
+          retryTimer = setTimeout(() => load(tries + 1), 3000 * (tries + 1));
+          return;
+        }
+        setError(err.response ? (err.response.data?.error || S.notFound) : S.networkError);
+        setLoading(false);
+      }
+    };
+    load(0);
+
+    return () => { cancelled = true; clearTimeout(wakeTimer); clearTimeout(retryTimer); };
+  }, [slug, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The customer's selections are kept only for this shop.
+  useEffect(() => () => reset(), [slug, reset]);
+
+  // Reloads the menu after the server reported changed prices; returns the
+  // builder step that needs a new choice, if any.
+  const refreshConfig = async () => {
+    const res = await shopAPI.getConfig(slug);
+    setConfig(res.data);
+    return useCakeStore.getState().applyConfig(res.data);
   };
 
   const isOrderForm = step > BUILDER_STEPS;
@@ -45,7 +74,7 @@ export default function ShopPage() {
   if (loading) return (
     <div className={styles.loading}>
       <div className="spinner" style={{ width: 32, height: 32 }} />
-      <p>{S.loading}</p>
+      <p role="status">{waking ? S.waking : S.loading}</p>
     </div>
   );
 
@@ -55,7 +84,10 @@ export default function ShopPage() {
         <div className={styles.errorEmoji}>🍰</div>
         <h2>{S.notFound}</h2>
         <p>{error}</p>
-        <a href="/" className="btn btn-primary mt-4">{S.backHome}</a>
+        {error === S.networkError && (
+          <button className="btn btn-primary mt-4" onClick={() => setAttempt((a) => a + 1)}>{S.retry}</button>
+        )}
+        <a href="/" className="btn btn-outline mt-4">{S.backHome}</a>
       </div>
     </div>
   );
@@ -98,7 +130,7 @@ export default function ShopPage() {
 
       <main className={styles.main}>
         {isOrderForm
-          ? <OrderForm shopId={config.shop.id} shopName={config.shop.name} onOrderPlaced={setOrderComplete} onBack={() => useCakeStore.getState().prevStep()} />
+          ? <OrderForm shopId={config.shop.id} shopName={config.shop.name} onOrderPlaced={setOrderComplete} onPricesChanged={refreshConfig} onBack={() => useCakeStore.getState().prevStep()} />
           : <CakeBuilder config={config} />
         }
       </main>

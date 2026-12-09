@@ -18,6 +18,30 @@ const useCakeStore = create((set, get) => ({
 
   setShopConfig: (config) => set({ shopConfig: config }),
 
+  // Replaces the shop menu with a freshly loaded one (e.g. after the shop
+  // changed its prices) and re-points the selections at the new items, so the
+  // preview price is recomputed from current prices. Items the shop no longer
+  // offers are dropped. Returns the first builder step that now needs a new
+  // choice, or null.
+  applyConfig: (config) => {
+    const s = get();
+    const byId = (list, item) => (item ? (list || []).find((o) => o.id === item.id) || null : null);
+    const next = {
+      shopConfig: config,
+      shape: byId(config.shapes, s.shape),
+      size: byId(config.sizes, s.size),
+      filling: byId(config.fillings, s.filling),
+      cream: byId(config.creams, s.cream),
+      decorations: s.decorations.map((d) => byId(config.decorations, d)).filter(Boolean),
+    };
+    set(next);
+    const lost = [
+      [1, s.shape, next.shape], [2, s.size, next.size], [3, s.filling, next.filling],
+      [4, s.cream, next.cream], [5, s.decorations.length, next.decorations.length === s.decorations.length],
+    ].find(([, before, after]) => before && !after);
+    return lost ? lost[0] : null;
+  },
+
   setShape: (shape) => set({ shape }),
   setSize: (size) => set({ size }),
   setFilling: (filling) => set({ filling }),

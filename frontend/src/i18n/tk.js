@@ -153,6 +153,8 @@ const tk = {
     editCake: '← Torty üýtget',
     placeOrder: 'Sargydy resmileşdir',
     errorPlace: 'Sargyt resmileşdirilmedi',
+    pricesChanged: 'Dükan bahalary täzeledi. Täze jemi: {total}. Sargydy barlap, täzeden iberiň.',
+    itemGone: 'Saýlanan zatlaryň käbiri indi elýeterli däl, täzeden saýlaň.',
   },
 
   shop: {
@@ -168,6 +170,9 @@ const tk = {
     step: 'Ädim',
     of: '/',
     almostDone: 'Az galdy!',
+    waking: 'Serwer oýanýar, bu bir minuda çenli wagt alyp biler…',
+    networkError: 'Serwer bilen baglanyşyp bolmady. Internedi barlaň.',
+    retry: 'Gaýtadan synanyş',
   },
 
   dashboard: {

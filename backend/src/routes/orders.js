@@ -95,8 +95,10 @@ router.post('/', handle(async (req, res) => {
   if (comment.length > 2000) return res.status(400).json({ error: 'Comment is too long' });
   if (delivery_date) {
     const d = new Date(`${delivery_date}T00:00:00Z`);
+    // A day of slack on the past side covers customers ahead of UTC.
     const yesterday = new Date(Date.now() - 24 * 3600 * 1000);
-    if (!DATE_RE.test(delivery_date) || Number.isNaN(d.getTime()) || d < yesterday) {
+    const inAYear = new Date(Date.now() + 366 * 24 * 3600 * 1000);
+    if (!DATE_RE.test(delivery_date) || Number.isNaN(d.getTime()) || d < yesterday || d > inAYear) {
       return res.status(400).json({ error: 'Invalid delivery date' });
     }
   }

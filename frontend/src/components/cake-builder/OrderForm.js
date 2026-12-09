@@ -3,9 +3,10 @@ import { toast } from 'react-hot-toast';
 import useCakeStore from '../../store/cakeStore';
 import { orderAPI } from '../../utils/api';
 import { useLang } from '../../i18n';
+import { localDateAfter } from '../../utils/dates';
 import styles from './OrderForm.module.css';
 
-export default function OrderForm({ shopId, shopName, onOrderPlaced, onBack }) {
+export default function OrderForm({ shopId, shopName, onOrderPlaced, onPricesChanged, onBack }) {
   const { shape, size, filling, cream, decorations, cakeText, calculatePrice } = useCakeStore();
   const [form, setForm] = useState({ customer_name: '', customer_phone: '', delivery_date: '', delivery_time: '', comment: '', website: '' });
   const [loading, setLoading] = useState(false);
@@ -13,9 +14,8 @@ export default function OrderForm({ shopId, shopName, onOrderPlaced, onBack }) {
   const O = t.order;
   const price = calculatePrice();
 
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const minDate = tomorrow.toISOString().split('T')[0];
+  const minDate = localDateAfter(1);
+  const maxDate = localDateAfter(365);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -43,7 +43,20 @@ export default function OrderForm({ shopId, shopName, onOrderPlaced, onBack }) {
     } catch (err) {
       const data = err.response?.data;
       if (err.response?.status === 409 && data?.total_price !== undefined) {
-        toast.error(`${data.error}: ${Number(data.total_price).toFixed(2)} TMT`, { duration: 8000 });
+        // The shop changed its prices while the cake was being built. Load
+        // the current menu so the next attempt is priced correctly (before,
+        // every retry sent the old total and got 409 again).
+        try {
+          const lostStep = onPricesChanged ? await onPricesChanged() : null;
+          if (lostStep) {
+            toast.error(O.itemGone, { duration: 8000 });
+            useCakeStore.getState().goToStep(lostStep);
+            return;
+          }
+        } catch {
+          // Could not reload the menu; the message below still shows the new total.
+        }
+        toast(O.pricesChanged.replace('{total}', `${Number(data.total_price).toFixed(2)} TMT`), { icon: '💡', duration: 8000 });
         return;
       }
       toast.error(data?.error || O.errorPlace);
@@ -102,7 +115,7 @@ export default function OrderForm({ shopId, shopName, onOrderPlaced, onBack }) {
           <div className={styles.formRow}>
             <div className="form-group">
               <label className="form-label">{O.deliveryDate}</label>
-              <input className="form-input" type="date" min={minDate}
+              <input className="form-input" type="date" min={minDate} max={maxDate}
                 value={form.delivery_date}
                 onChange={e => setForm({ ...form, delivery_date: e.target.value })} />
             </div>

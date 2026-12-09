@@ -137,6 +137,7 @@ test('orders are priced on the server', async () => {
     [{ website: 'http://spam' }, 'honeypot'],
     [{ customer_phone: 'abc' }, 'bad phone'],
     [{ delivery_date: '2000-01-01' }, 'past date'],
+    [{ delivery_date: '2999-01-01' }, 'date years ahead'],
     [{ shop_id: 'x' }, 'bad shop id'],
   ]) {
     const r = await call('POST', '/orders', { body: order(over), ip: '10.2.0.3' });
