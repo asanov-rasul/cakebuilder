@@ -53,3 +53,6 @@
 .priceInputGroup .form-input { padding: 7px 10px 7px 22px; font-size: 13px; }
 
 .emptyRow { padding: 16px 0; font-size: 13px; color: var(--gray-300); }
+
+.cardTitle, .sizeLabel { display: inline-flex; align-items: center; gap: 8px; }
+.cardTitle svg { color: var(--berry); }

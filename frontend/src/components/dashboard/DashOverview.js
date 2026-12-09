@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { orderAPI } from '../../utils/api';
 import useAuthStore from '../../store/authStore';
 import { useLang } from '../../i18n';
+import Icon from '../Icon';
 import styles from './DashOverview.module.css';
 
 export default function DashOverview() {
@@ -47,7 +48,7 @@ export default function DashOverview() {
 
       {shop?.subscription_status === 'trial' && trialDaysLeft !== null && (
         <div className={styles.trialBanner}>
-          <span>⏳ {OV.trialEnds} <strong>{trialDaysLeft} {OV.days}</strong></span>
+          <span className={styles.trialText}><Icon name="hourglass" size={16} /> {OV.trialEnds} <strong>{trialDaysLeft} {OV.days}</strong></span>
           <span className={styles.planTag}>{shop.subscription_plan}</span>
         </div>
       )}
@@ -59,13 +60,13 @@ export default function DashOverview() {
 
       <div className={styles.statsGrid}>
         {[
-          { icon: '📦', num: stats?.total_orders ?? 0,                      label: OV.totalOrders },
-          { icon: '🔔', num: stats?.status_breakdown?.find(s => s.status === 'new')?.count ?? 0, label: OV.newOrders },
-          { icon: '💰', num: `${(stats?.total_revenue ?? 0).toFixed(0)}`,  label: OV.totalRevenue },
-          { icon: '📈', num: `${(stats?.revenue_last_30 ?? 0).toFixed(0)}`,label: OV.last30 },
+          { icon: 'box', num: stats?.total_orders ?? 0,                      label: OV.totalOrders },
+          { icon: 'bell', num: stats?.status_breakdown?.find(s => s.status === 'new')?.count ?? 0, label: OV.newOrders },
+          { icon: 'coins', num: `${(stats?.total_revenue ?? 0).toFixed(0)}`,  label: OV.totalRevenue },
+          { icon: 'trend', num: `${(stats?.revenue_last_30 ?? 0).toFixed(0)}`,label: OV.last30 },
         ].map(s => (
           <div key={s.label} className={styles.statCard}>
-            <div className={styles.statIcon}>{s.icon}</div>
+            <div className={styles.statIcon}><Icon name={s.icon} size={22} /></div>
             <div className={styles.statNum}>{s.num}</div>
             <div className={styles.statLabel}>{s.label}</div>
           </div>

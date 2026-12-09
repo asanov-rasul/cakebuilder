@@ -52,3 +52,7 @@
 .orderMeta { font-size: 13px; color: var(--gray-400); margin-top: 2px; }
 .recentRight { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .orderPrice { font-size: 15px; font-weight: 600; color: var(--chocolate); font-family: var(--font-display); }
+
+.statIcon { color: var(--berry); }
+.statIcon svg { display: block; }
+.trialText { display: inline-flex; align-items: center; gap: 6px; }

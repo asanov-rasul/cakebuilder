@@ -140,3 +140,6 @@
 .emptyHint { font-size: 13px; color: var(--gray-300); margin-top: 6px; }
 
 .receivedTime { color: var(--rose) !important; font-weight: 600 !important; }
+
+.emptyEmoji { color: var(--gray-300); display: flex; justify-content: center; }
+.closeBtn { display: inline-flex; align-items: center; justify-content: center; }

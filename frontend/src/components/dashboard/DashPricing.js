@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { shopAPI } from '../../utils/api';
 import { toast } from 'react-hot-toast';
 import { useLang } from '../../i18n';
+import Icon from '../Icon';
 import styles from './DashPricing.module.css';
 
 export default function DashPricing() {
@@ -93,7 +94,7 @@ export default function DashPricing() {
           </div>
           {menu.sizes.map(size => (
             <div key={size.id} className={styles.tableRow}>
-              <span className={styles.sizeLabel}>🎂 {size.weight_kg} {kg}</span>
+              <span className={styles.sizeLabel}><Icon name="scale" size={16} /> {size.weight_kg} {kg}</span>
               <div className={styles.multiplierInput}>
                 <input
                   className="form-input"
@@ -117,13 +118,13 @@ export default function DashPricing() {
 
       {/* Surcharges */}
       {[
-        { key: 'shapes',      label: P.modShapes,      field: 'price_modifier', icon: '🔵' },
-        { key: 'fillings',    label: P.modFillings,    field: 'price_modifier', icon: '🍫' },
-        { key: 'creams',      label: P.modCreams,      field: 'price_modifier', icon: '🧁' },
-        { key: 'decorations', label: P.modDecorations, field: 'price',          icon: '🍓' },
+        { key: 'shapes',      label: P.modShapes,      field: 'price_modifier', icon: 'shape' },
+        { key: 'fillings',    label: P.modFillings,    field: 'price_modifier', icon: 'layers' },
+        { key: 'creams',      label: P.modCreams,      field: 'price_modifier', icon: 'cream' },
+        { key: 'decorations', label: P.modDecorations, field: 'price',          icon: 'berry' },
       ].map(({ key, label, field, icon }) => (
         <div className={styles.card} key={key}>
-          <div className={styles.cardTitle}>{icon} {label}</div>
+          <div className={styles.cardTitle}><Icon name={icon} size={18} /> {label}</div>
           <p className={styles.cardDesc}>{P.extraDesc}</p>
           <div className={styles.table}>
             <div className={styles.tableHead}>

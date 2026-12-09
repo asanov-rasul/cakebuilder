@@ -16,10 +16,10 @@ const DEFAULT_COLORS = {
 
 // Sections config
 const SECTIONS = [
-  { key: 'shapes',      icon: '🔵', addKey: 'addShape',      hasColor: false },
-  { key: 'fillings',    icon: '🍫', addKey: 'addFilling',    hasColor: true  },
-  { key: 'creams',      icon: '🧁', addKey: 'addCream',      hasColor: true  },
-  { key: 'decorations', icon: '🍓', addKey: 'addDecoration', hasColor: false },
+  { key: 'shapes',      icon: 'shape', addKey: 'addShape',      hasColor: false },
+  { key: 'fillings',    icon: 'layers', addKey: 'addFilling',    hasColor: true  },
+  { key: 'creams',      icon: 'cream', addKey: 'addCream',      hasColor: true  },
+  { key: 'decorations', icon: 'berry', addKey: 'addDecoration', hasColor: false },
 ];
 
 // Default colors for color picker presets
@@ -165,7 +165,7 @@ function MenuSection({ sectionKey, label, icon, addLabel, hasColor, items, onAdd
     <div className={styles.section}>
       <div className={styles.sectionHeader}>
         <div className={styles.sectionTitle}>
-          <span>{icon}</span>
+          <span className={styles.sectionIcon}><Icon name={icon} size={18} /></span>
           <span>{label}</span>
           <span className={styles.count}>{items.length}</span>
         </div>

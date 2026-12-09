@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { orderAPI } from '../../utils/api';
 import { toast } from 'react-hot-toast';
 import { useLang } from '../../i18n';
+import Icon from '../Icon';
 import styles from './DashOrders.module.css';
 
 const STATUS_NEXT = {
@@ -71,7 +72,7 @@ function OrderDetailModal({ order, onClose, onStatusChange }) {
             <div className={styles.modalOrderNum}>#{order.order_number}</div>
             <span className={`badge badge-${order.status}`}>{STATUS_LABELS[order.status]}</span>
           </div>
-          <button className={styles.closeBtn} onClick={onClose}>✕</button>
+          <button className={styles.closeBtn} onClick={onClose} aria-label="Close"><Icon name="close" size={18} /></button>
         </div>
 
         <div className={styles.modalBody}>
@@ -230,7 +231,7 @@ export default function DashOrders() {
         <div className={styles.loadingWrap}><div className="spinner" /></div>
       ) : orders.length === 0 ? (
         <div className={styles.empty}>
-          <div className={styles.emptyEmoji}>📭</div>
+          <div className={styles.emptyEmoji}><Icon name="inbox" size={44} strokeWidth={1.4} /></div>
           <p>{statusFilter ? `${STATUS_LABELS[statusFilter]}` : OR.noOrders}</p>
           {!statusFilter && <p className={styles.emptyHint}>{OR.noOrdersHint}</p>}
         </div>
