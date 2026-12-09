@@ -2,10 +2,29 @@ import React, { Suspense, lazy } from 'react';
 import useCakeStore from '../../store/cakeStore';
 import { StepShape, StepSize, StepFilling, StepCream, StepDecorations, StepText } from './Steps';
 import { useLang } from '../../i18n';
+import ErrorBoundary from '../ErrorBoundary';
+import { presetImage } from './menuPresets';
+import cakeImg from '../../assets/cake-2kg.png';
 import styles from './CakeBuilder.module.css';
 
 // three.js is large; load it only when the builder is actually shown.
 const Cake3DViewer = lazy(() => import('./Cake3DViewer'));
+
+// Used when WebGL is missing or the 3D chunk fails to load: the customer
+// still sees their cake (as a picture) and can finish the order.
+function Preview2D() {
+  const shape = useCakeStore((s) => s.shape);
+  const { t } = useLang();
+  const img = presetImage('shapes', shape) || cakeImg;
+  return (
+    <div className={styles.viewerFallback} role="img" aria-label={t.builder.no3d}>
+      <div className={styles.preview2d}>
+        <img src={img} alt="" width="120" height="120" />
+        <p>{t.builder.no3d}</p>
+      </div>
+    </div>
+  );
+}
 
 const STEP_EMOJIS = ['🔵', '⚖️', '🍫', '🧁', '🍓', '✍️'];
 const BUILDER_STEPS = 6;
@@ -63,9 +82,11 @@ export default function CakeBuilder({ config }) {
 
       <div className={styles.mainLayout}>
         <div className={styles.viewerCol}>
-          <Suspense fallback={<div className={styles.viewerFallback}><div className="spinner" /></div>}>
-            <Cake3DViewer />
-          </Suspense>
+          <ErrorBoundary fallback={<Preview2D />}>
+            <Suspense fallback={<div className={styles.viewerFallback}><div className="spinner" /></div>}>
+              <Cake3DViewer />
+            </Suspense>
+          </ErrorBoundary>
           <div className={styles.priceTag}>
             <span className={styles.priceTagLabel}>{B.yourCake}</span>
             <span className={styles.priceTagValue}>{price.toFixed(2)} TMT</span>

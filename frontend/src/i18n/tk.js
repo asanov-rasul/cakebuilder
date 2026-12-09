@@ -1,6 +1,9 @@
 const tk = {
   common: {
     loading: 'Ýüklenýär...',
+    crashTitle: 'Näsazlyk ýüze çykdy',
+    crashText: 'Sahypany täzeläň. Kömek etmese, soňrak synanyşyň.',
+    reload: 'Sahypany täzele',
     save: 'Sakla',
     cancel: 'Ýatyr',
     back: '← Yza',
@@ -112,6 +115,7 @@ const tk = {
     reviewOrder: '📋 Sargydy resmileşdir →',
     preview3d: '3D Öňünden görüş',
     dragRotate: 'Aýlamak üçin süýräň',
+    no3d: '3D görnüş bu enjamda elýeterli däl. Sargydy adaty ýaly ugradyp bilersiňiz.',
     included: 'Goşulan',
     from: 'başl.',
     popular: 'Meşhur',

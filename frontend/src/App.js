@@ -3,7 +3,8 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import useAuthStore from './store/authStore';
 import './styles/global.css';
-import { LangProvider } from './i18n';
+import { LangProvider, useLang } from './i18n';
+import ErrorBoundary from './components/ErrorBoundary';
 
 // Each page is its own chunk: a customer opening /shop/:slug no longer
 // downloads the owner dashboard and the admin panel.
@@ -15,6 +16,20 @@ const ShopDashboard  = lazy(() => import('./pages/ShopDashboard'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 
 const Loader = () => <div className="page-loader"><div className="spinner" /></div>;
+
+// Shown instead of a blank page when something below crashes. A reload also
+// fixes the common case of an old tab asking for chunks of a previous deploy.
+function AppCrash() {
+  const { t } = useLang();
+  return (
+    <div className="page-loader" role="alert" style={{ flexDirection: 'column', gap: 12, textAlign: 'center', padding: 24 }}>
+      <div style={{ fontSize: 48 }}>🍰</div>
+      <h2>{t.common.crashTitle}</h2>
+      <p style={{ color: 'var(--gray-500)' }}>{t.common.crashText}</p>
+      <button className="btn btn-primary" onClick={() => window.location.reload()}>{t.common.reload}</button>
+    </div>
+  );
+}
 
 function PrivateRoute({ children, role }) {
   const user = useAuthStore((s) => s.user);
@@ -52,6 +67,7 @@ export default function App() {
             error:   { iconTheme: { primary: '#e8614a', secondary: '#fff' } },
           }}
         />
+        <ErrorBoundary fallback={<AppCrash />}>
         <Suspense fallback={<Loader />}>
         <Routes>
           <Route path="/"           element={<LandingPage />} />
@@ -63,6 +79,7 @@ export default function App() {
           <Route path="*"           element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>
+        </ErrorBoundary>
       </BrowserRouter>
     </LangProvider>
   );

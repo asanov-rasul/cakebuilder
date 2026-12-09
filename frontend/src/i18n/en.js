@@ -1,6 +1,9 @@
 const en = {
   common: {
     loading: 'Loading...',
+    crashTitle: 'Something went wrong',
+    crashText: 'Please reload the page. If that does not help, try again later.',
+    reload: 'Reload page',
     save: 'Save',
     cancel: 'Cancel',
     back: '← Back',
@@ -112,6 +115,7 @@ const en = {
     reviewOrder: '📋 Review order →',
     preview3d: '3D Preview',
     dragRotate: 'Drag to rotate',
+    no3d: '3D preview is not available on this device. You can still place your order.',
     included: 'Included',
     from: 'from',
     popular: 'Popular',

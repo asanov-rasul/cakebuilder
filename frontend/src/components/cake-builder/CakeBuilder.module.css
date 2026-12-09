@@ -85,3 +85,10 @@
   justify-content: center;
   background: radial-gradient(ellipse at 40% 30%, #fff8f0 0%, #fdf0e8 40%, #f5e6d8 100%);
 }
+
+/* Picture shown instead of the 3D view when WebGL is unavailable. */
+.preview2d {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 24px; text-align: center; font-size: 13px; color: var(--gray-500);
+  max-width: 280px;
+}

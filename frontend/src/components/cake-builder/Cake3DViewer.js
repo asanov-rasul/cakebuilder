@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { shallow } from 'zustand/shallow';
 import useCakeStore from '../../store/cakeStore';
@@ -599,6 +599,7 @@ export default function Cake3DViewer() {
 
   const animatedRef = useRef({ cake: [], flames: [] });
   const visibleRef  = useRef(true);
+  const [contextLost, setContextLost] = useState(false);
   const { t } = useLang();
 
   // Only the selections the 3D model depends on (not the cake text).
@@ -613,11 +614,17 @@ export default function Cake3DViewer() {
   }, [shape, size, filling, cream, decorations]);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const W = canvas.clientWidth || 400, H = canvas.clientHeight || 340;
+    const host = canvasRef.current;
+    if (!host) return;
+    const W = host.clientWidth || 400, H = host.clientHeight || 340;
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    // Each mount gets its own <canvas>: the cleanup below destroys the WebGL
+    // context, and a context lost that way can never be reused (React's
+    // StrictMode remounts every component once in development).
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    const canvas = renderer.domElement;
+    canvas.className = styles.canvas;
+    host.appendChild(canvas);
     renderer.setSize(W, H, false);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
@@ -685,6 +692,11 @@ export default function Cake3DViewer() {
     });
     ro.observe(canvas);
 
+    // A lost GPU context (driver reset, too many tabs) would leave a frozen
+    // canvas; hand over to the 2D fallback of the surrounding ErrorBoundary.
+    const onContextLost = () => setContextLost(true);
+    canvas.addEventListener('webglcontextlost', onContextLost);
+
     const io = new IntersectionObserver(([entry]) => { visibleRef.current = entry.isIntersecting; });
     io.observe(canvas);
 
@@ -713,6 +725,7 @@ export default function Cake3DViewer() {
       canvas.removeEventListener('touchmove', onMove);
       canvas.removeEventListener('touchend', onUp);
       io.disconnect();
+      canvas.removeEventListener('webglcontextlost', onContextLost);
       // Free GPU memory held by the scene, then the WebGL context itself;
       // otherwise repeated visits leak contexts until the browser refuses more.
       scene.traverse((o) => {
@@ -721,13 +734,18 @@ export default function Cake3DViewer() {
       });
       renderer.dispose();
       renderer.forceContextLoss();
+      canvas.remove();
       sceneRef.current = null;
     };
   }, []);
 
+  // Thrown during render so the ErrorBoundary around the viewer shows the 2D
+  // preview. A failing WebGLRenderer constructor (no WebGL) ends up there too.
+  if (contextLost) throw new Error('WebGL context lost');
+
   return (
     <div className={styles.viewer}>
-      <canvas ref={canvasRef} className={styles.canvas} />
+      <div ref={canvasRef} className={styles.canvas} />
       <div className={styles.hint}>{t.builder.dragRotate}</div>
     </div>
   );
