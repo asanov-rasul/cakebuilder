@@ -23,7 +23,8 @@ async function main() {
     if (existing.rows[0].role !== 'admin') {
       throw new Error(`${email} exists but is not an admin; refusing to change it`);
     }
-    await db.query('UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2', [hash, existing.rows[0].id]);
+    // Also re-enables an admin that was locked (e.g. by migration 004).
+    await db.query('UPDATE users SET password_hash = $1, disabled_at = NULL WHERE id = $2', [hash, existing.rows[0].id]);
     console.log(`Password updated for admin ${email}`);
   } else {
     await db.query(

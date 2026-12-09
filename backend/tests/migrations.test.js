@@ -7,6 +7,8 @@ const { createDatabase, stopServer, runScript } = require('./helpers');
 
 after(stopServer);
 
+const SEEDED_HASH = '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi';
+
 test('migrations upgrade a database created from the old schema.sql', async () => {
   const url = await createDatabase('cb_legacy');
   const c = new Client({ connectionString: url });
@@ -16,6 +18,8 @@ test('migrations upgrade a database created from the old schema.sql', async () =
     const u = (await c.query(`INSERT INTO users (email,password_hash,role,full_name) VALUES ('legacy@x.com','x','shop_owner','L') RETURNING id`)).rows[0];
     const s = (await c.query(`INSERT INTO shops (owner_id,name,slug,price_per_kg_base) VALUES ($1,'Legacy','legacy',NULL) RETURNING id`, [u.id])).rows[0];
     await c.query(`INSERT INTO orders (shop_id,order_number,customer_name,customer_phone,total_price) VALUES ($1,'CB-OLD','a','1',10)`, [s.id]);
+    // The admin the old schema.sql seeded, with its publicly known password hash.
+    await c.query(`INSERT INTO users (email,password_hash,role,full_name) VALUES ('admin@cakebuilder.com','${SEEDED_HASH}','admin','Platform Admin')`);
 
     runScript('src/migrate.js', { DATABASE_URL: url });
     const second = runScript('src/migrate.js', { DATABASE_URL: url });
@@ -31,6 +35,13 @@ test('migrations upgrade a database created from the old schema.sql', async () =
 
     // History is protected: a shop with orders can no longer be hard-deleted.
     await assert.rejects(c.query('DELETE FROM shops WHERE id=$1', [s.id]), /violates foreign key/);
+
+    // The seeded admin is locked; create-admin gives it a new password and unlocks it.
+    const disabled = async () => (await c.query(`SELECT disabled_at FROM users WHERE email='admin@cakebuilder.com'`)).rows[0].disabled_at;
+    assert.ok(await disabled(), 'seeded admin is disabled');
+    assert.equal((await c.query(`SELECT disabled_at FROM users WHERE email='legacy@x.com'`)).rows[0].disabled_at, null);
+    runScript('scripts/create-admin.js', { DATABASE_URL: url, ADMIN_EMAIL: 'admin@cakebuilder.com', ADMIN_PASSWORD: 'a-brand-new-password' });
+    assert.equal(await disabled(), null, 'create-admin re-enables it');
   } finally {
     await c.end();
   }
