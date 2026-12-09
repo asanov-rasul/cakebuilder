@@ -88,3 +88,11 @@
   .shopCity { display: none; }
   .shopName { font-size: 17px; }
 }
+
+.successCard {
+  margin-top: 18px; padding: 16px 18px; text-align: left;
+  border-radius: 14px; border: 1px solid var(--gray-100); background: var(--cream, var(--white));
+}
+.successCard p { font-size: 14px; color: var(--gray-600); margin: 4px 0 0; }
+.successCardTitle { font-weight: 700; color: var(--chocolate); }
+.trackActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }

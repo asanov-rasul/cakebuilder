@@ -35,3 +35,12 @@
   margin-top: 8px; gap: 12px;
 }
 @media (max-width: 480px) { .formFooter { flex-direction: column; } .formFooter .btn { width: 100%; } }
+
+.chosenDate { margin-top: 8px; font-size: 14px; color: var(--chocolate); font-weight: 600; text-transform: capitalize; }
+.segment { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 12px; background: var(--gray-100); }
+.segmentBtn {
+  border: 0; border-radius: 9px; padding: 10px 8px; font-weight: 600; font-size: 14px;
+  background: transparent; color: var(--gray-600); cursor: pointer;
+}
+.segmentOn { background: var(--white); color: var(--chocolate); box-shadow: var(--shadow-sm, 0 1px 3px rgba(0,0,0,.1)); }
+.pickupNote { font-size: 14px; color: var(--gray-500); margin: -4px 0 0; }

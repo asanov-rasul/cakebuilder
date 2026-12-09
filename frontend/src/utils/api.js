@@ -46,6 +46,11 @@ export const shopAPI = {
   addMenuItem: (type, data) => api.post(`/shops/my/menu/${type}`, data),
   updateMenuItem: (type, id, data) => api.patch(`/shops/my/menu/${type}/${id}`, data),
   deleteMenuItem: (type, id) => api.delete(`/shops/my/menu/${type}/${id}`),
+  telegram: () => api.get('/shops/my/telegram'),
+  telegramLink: () => api.post('/shops/my/telegram/link'),
+  telegramUnlink: () => api.delete('/shops/my/telegram'),
+  // Storefront funnel counter; never blocks or breaks the page.
+  event: (slug, event) => api.post(`/shops/${slug}/events`, { event }).catch(() => {}),
 };
 
 // Orders
@@ -54,7 +59,13 @@ export const orderAPI = {
   getShopOrders: (params) => api.get('/orders/shop', { params }),
   getStats: () => api.get('/orders/shop/stats'),
   updateStatus: (id, status) => api.patch(`/orders/${id}/status`, { status }),
+  getOne: (id) => api.get(`/orders/shop/${id}`),
+  analytics: (days) => api.get('/orders/shop/analytics', { params: { days } }),
+  track: (token) => api.get(`/orders/track/${token}`),
 };
+
+// The customer's status page for an order.
+export const trackUrl = (token) => `${window.location.origin}/order/${token}`;
 
 // Admin
 export const adminAPI = {

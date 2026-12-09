@@ -2,8 +2,20 @@ import React, { createContext, useContext, useState, useCallback, useEffect } fr
 import ru from './ru';
 import tk from './tk';
 import en from './en';
+import flow from './flow';
 
-const LANGS = { ru, tk, en };
+// Adds the nested keys of `extra` to a copy of `base`.
+function merge(base, extra) {
+  const out = { ...base };
+  for (const [k, val] of Object.entries(extra)) {
+    out[k] = val && typeof val === 'object' && !Array.isArray(val) && base[k] && typeof base[k] === 'object'
+      ? merge(base[k], val)
+      : val;
+  }
+  return out;
+}
+
+const LANGS = { ru: merge(ru, flow.ru), tk: merge(tk, flow.tk), en: merge(en, flow.en) };
 const LANG_NAMES = { ru: 'Рус', tk: 'TM', en: 'EN' };
 const STORAGE_KEY = 'cb_lang';
 

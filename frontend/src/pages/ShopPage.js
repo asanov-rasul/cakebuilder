@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { shopAPI } from '../utils/api';
+import { shopAPI, trackUrl } from '../utils/api';
+import { toast } from 'react-hot-toast';
 import useCakeStore from '../store/cakeStore';
 import CakeBuilder from '../components/cake-builder/CakeBuilder';
 import OrderForm from '../components/cake-builder/OrderForm';
@@ -11,6 +12,16 @@ import Icon from '../components/Icon';
 import styles from './ShopPage.module.css';
 
 const BUILDER_STEPS = 6;
+
+// Sends a funnel counter at most once per visit (tab session) and shop.
+function countOnce(slug, event) {
+  const key = `cb_ev_${slug}_${event}`;
+  try {
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, '1');
+  } catch { /* private mode: count anyway */ }
+  shopAPI.event(slug, event);
+}
 
 export default function ShopPage() {
   const { slug } = useParams();
@@ -61,6 +72,14 @@ export default function ShopPage() {
   }, [slug, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useDocumentTitle(config?.shop?.name);
+
+  // Funnel: opened, started building (left step 1), reached the order form.
+  useEffect(() => { if (config) countOnce(slug, 'view'); }, [config, slug]);
+  useEffect(() => {
+    if (!config) return;
+    if (step >= 2) countOnce(slug, 'start');
+    if (step > BUILDER_STEPS) countOnce(slug, 'checkout');
+  }, [config, slug, step]);
 
   // The customer's selections are kept only for this shop.
   useEffect(() => () => reset(), [slug, reset]);
@@ -114,7 +133,12 @@ export default function ShopPage() {
     </div>
   );
 
-  if (orderComplete) return (
+  if (orderComplete) {
+    const link = orderComplete.tracking_token ? trackUrl(orderComplete.tracking_token) : null;
+    const copy = async () => {
+      try { await navigator.clipboard.writeText(link); toast.success(S.copied); } catch { window.prompt(S.copy, link); }
+    };
+    return (
     <div className={styles.successPage}>
       <div className={styles.successBox}>
         <div className={styles.successEmoji}>🎉</div>
@@ -123,13 +147,24 @@ export default function ShopPage() {
         <p style={{ fontSize: 14, color: 'var(--gray-400)', marginTop: 8 }}>
           {S.orderSuccessContact} <strong>{orderComplete.customer_phone}</strong> {S.orderSuccessContact2}
         </p>
+        {link && (
+          <div className={styles.successCard}>
+            <div className={styles.successCardTitle}>{S.trackTitle}</div>
+            <p>{S.trackText}</p>
+            <div className={styles.trackActions}>
+              <a className="btn btn-primary" href={link}>{S.openTrack}</a>
+              <button type="button" className="btn btn-outline" onClick={copy}>{S.copy}</button>
+            </div>
+          </div>
+        )}
         <button className="btn btn-primary btn-lg" style={{ marginTop: 24 }}
           onClick={() => { setOrderComplete(null); reset(); }}>
           {S.orderAnother}
         </button>
       </div>
     </div>
-  );
+    );
+  }
 
   return (
     <div className={styles.page}>
@@ -160,7 +195,7 @@ export default function ShopPage() {
 
       <main className={`${styles.main} ${isOrderForm ? styles.mainNarrow : ''}`}>
         {isOrderForm
-          ? <OrderForm shopId={config.shop.id} shopName={config.shop.name} onOrderPlaced={setOrderComplete} onPricesChanged={refreshConfig} onBack={() => useCakeStore.getState().prevStep()} />
+          ? <OrderForm shopId={config.shop.id} ordering={config.ordering} onOrderPlaced={setOrderComplete} onPricesChanged={refreshConfig} onDayFull={refreshConfig} onBack={() => useCakeStore.getState().prevStep()} />
           : <CakeBuilder config={config} />
         }
       </main>
