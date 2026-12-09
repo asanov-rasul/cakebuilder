@@ -36,6 +36,13 @@ const orderLimiter = limiter({
   message: tooMany('Too many orders from this address, please call the shop'),
 });
 
+// Storefront counters: a visit sends three at most.
+const eventLimiter = limiter({
+  windowMs: 60 * 60 * 1000,
+  limit: 60,
+  message: tooMany('Too many requests'),
+});
+
 // Coarse ceiling for everything else.
 const apiLimiter = limiter({
   windowMs: 60 * 1000,
@@ -43,4 +50,4 @@ const apiLimiter = limiter({
   message: tooMany('Too many requests'),
 });
 
-module.exports = { loginLimiter, registerLimiter, orderLimiter, apiLimiter };
+module.exports = { loginLimiter, registerLimiter, orderLimiter, eventLimiter, apiLimiter };

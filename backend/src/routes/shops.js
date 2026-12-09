@@ -2,13 +2,14 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 const { ownerOnly } = require('../middleware/auth');
-const { shopClosedReason } = require('../services/shops');
+const { shopClosedReason, orderingRules, ownerShopView, shopToday } = require('../services/shops');
+const telegram = require('../services/telegram');
 const { v, handle } = require('../validate');
 
 // ── IMPORTANT: All /my routes MUST be defined BEFORE /:slug ──
 
 // GET /api/shops/my — shop owner gets their shop
-router.get('/my', ownerOnly, (req, res) => res.json(req.shop));
+router.get('/my', ownerOnly, (req, res) => res.json(ownerShopView(req.shop)));
 
 // PUT /api/shops/my — update shop profile.
 // Only the fields present in the body are changed (saving the profile page
@@ -23,7 +24,18 @@ router.put('/my', ownerOnly, handle(async (req, res) => {
     phone: v.string(b.phone, 'Phone', { max: 50, optional: true }),
     email: v.email(b.email, 'email', { optional: true }),
     price_per_kg_base: v.number(b.price_per_kg_base, 'Base price', { min: 0, max: 100000, optional: true }),
+    // Order rules.
+    min_lead_days: v.number(b.min_lead_days, 'Lead time', { min: 0, max: 60, integer: true, optional: true }),
+    max_orders_per_day: b.max_orders_per_day === null || b.max_orders_per_day === ''
+      ? null
+      : v.number(b.max_orders_per_day, 'Orders per day', { min: 1, max: 1000, integer: true, optional: true }),
+    pickup_enabled: v.bool(b.pickup_enabled, 'Pickup'),
+    delivery_enabled: v.bool(b.delivery_enabled, 'Delivery'),
+    delivery_fee: v.number(b.delivery_fee, 'Delivery fee', { min: 0, max: 100000, optional: true }),
   };
+  if (updates.pickup_enabled === false && updates.delivery_enabled === false) {
+    return res.status(400).json({ error: 'Turn on pickup or delivery' });
+  }
   if (b.price_per_kg_base === null || b.price_per_kg_base === '') return res.status(400).json({ error: 'Base price is required' });
   const keys = Object.keys(updates).filter(k => updates[k] !== undefined);
   if (!keys.length) return res.status(400).json({ error: 'Nothing to update' });
@@ -33,7 +45,26 @@ router.put('/my', ownerOnly, handle(async (req, res) => {
     `UPDATE shops SET ${sets} WHERE id=$${keys.length + 1} RETURNING *`,
     [...keys.map(k => updates[k]), req.shop.id]
   );
-  res.json(result.rows[0]);
+  res.json(ownerShopView(result.rows[0]));
+}));
+
+// ── Telegram notifications ──────────────────────────────────────────────────
+// GET: whether the platform bot is configured and this shop is linked.
+router.get('/my/telegram', ownerOnly, (req, res) => {
+  res.json({ available: telegram.enabled(), linked: Boolean(req.shop.telegram_chat_id) });
+});
+
+// POST: a one-time link that connects the owner's Telegram chat.
+router.post('/my/telegram/link', ownerOnly, handle(async (req, res) => {
+  if (!telegram.enabled()) return res.status(503).json({ error: 'Telegram notifications are not set up on this server' });
+  const code = telegram.newLinkCode();
+  await db.query('UPDATE shops SET telegram_link_code=$1 WHERE id=$2', [code, req.shop.id]);
+  res.json({ url: telegram.linkUrl(code) });
+}));
+
+router.delete('/my/telegram', ownerOnly, handle(async (req, res) => {
+  await db.query('UPDATE shops SET telegram_chat_id=NULL, telegram_link_code=NULL WHERE id=$1', [req.shop.id]);
+  res.json({ linked: false });
 }));
 
 const MENU_ORDER = 'ORDER BY sort_order, id';
@@ -148,9 +179,7 @@ router.delete('/my/menu/:type/:id', ownerOnly, handle(async (req, res) => {
 // GET /api/shops/:slug/config — public, for cake builder
 router.get('/:slug/config', handle(async (req, res) => {
   const shopRes = await db.query(
-    `SELECT id, name, slug, description, city, phone, email, logo_url, price_per_kg_base,
-            is_active, subscription_status, trial_ends_at
-     FROM shops WHERE slug = $1 AND deleted_at IS NULL`,
+    'SELECT * FROM shops WHERE slug = $1 AND deleted_at IS NULL',
     [String(req.params.slug).slice(0, 100)]
   );
   if (!shopRes.rows.length || !shopRes.rows[0].is_active) return res.status(404).json({ error: 'Shop not found' });
@@ -160,11 +189,14 @@ router.get('/:slug/config', handle(async (req, res) => {
   if (closed) return res.status(403).json({ error: closed });
 
   const q = (table) => db.query(`SELECT * FROM ${table} WHERE shop_id=$1 AND is_active=true ${MENU_ORDER}`, [shop.id]);
-  const [shapes, sizes, fillings, creams, decorations] = await Promise.all([
+  const [shapes, sizes, fillings, creams, decorations, ordering] = await Promise.all([
     q('shop_shapes'), q('shop_sizes'), q('shop_fillings'), q('shop_creams'), q('shop_decorations'),
+    orderingRules(db, shop),
   ]);
 
+  res.set('Cache-Control', 'no-store');
   res.json({
+    ordering,
     shop: {
       id: shop.id, name: shop.name, slug: shop.slug, description: shop.description,
       city: shop.city, phone: shop.phone, email: shop.email, logo_url: shop.logo_url,
@@ -173,6 +205,24 @@ router.get('/:slug/config', handle(async (req, res) => {
     shapes: shapes.rows, sizes: sizes.rows, fillings: fillings.rows,
     creams: creams.rows, decorations: decorations.rows,
   });
+}));
+
+// POST /api/shops/:slug/events — anonymous storefront counters for the
+// owner's funnel: the page was opened, a cake was started, the order form
+// was reached. The browser sends each one at most once per visit; nothing
+// about the visitor is stored, only a count per day.
+const EVENTS = ['view', 'start', 'checkout'];
+router.post('/:slug/events', handle(async (req, res) => {
+  const event = v.oneOf(req.body?.event, 'event', EVENTS);
+  const shop = await db.query('SELECT id FROM shops WHERE slug=$1 AND deleted_at IS NULL AND is_active', [String(req.params.slug).slice(0, 100)]);
+  if (!shop.rows.length) return res.status(404).json({ error: 'Shop not found' });
+  const day = await shopToday(db);
+  await db.query(
+    `INSERT INTO shop_daily_stats (shop_id, day, event, count) VALUES ($1, $2, $3, 1)
+     ON CONFLICT (shop_id, day, event) DO UPDATE SET count = shop_daily_stats.count + 1`,
+    [shop.rows[0].id, day, event]
+  );
+  res.status(204).end();
 }));
 
 module.exports = router;

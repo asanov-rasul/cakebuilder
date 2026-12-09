@@ -2,7 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 require('dotenv').config();
-const { loginLimiter, registerLimiter, orderLimiter, apiLimiter } = require('./middleware/rateLimit');
+const { loginLimiter, registerLimiter, orderLimiter, eventLimiter, apiLimiter } = require('./middleware/rateLimit');
 const db = require('./db');
 
 const { jwtSecretProblem } = require('./config');
@@ -35,6 +35,7 @@ app.use('/api', apiLimiter);
 app.use('/api/auth/login', loginLimiter);
 app.use('/api/auth/register', registerLimiter);
 app.post('/api/orders', orderLimiter);
+app.post('/api/shops/:slug/events', eventLimiter);
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/shops', require('./routes/shops'));
 app.use('/api/orders', require('./routes/orders'));
@@ -69,11 +70,14 @@ if (require.main === module) {
   const server = app.listen(PORT, () => {
     console.log(`CakeBuilder API running on port ${PORT}`);
   });
+  // Links owners' Telegram chats (only when a bot token is configured).
+  const stopTelegram = require('./services/telegram').startPolling(db);
 
   // Graceful shutdown on deploy/restart: stop accepting connections, let
   // in-flight requests finish, then close the DB pool.
   const shutdown = (signal) => {
     console.log(`${signal} received, shutting down`);
+    stopTelegram?.();
     server.close(() => db.pool.end().finally(() => process.exit(0)));
     setTimeout(() => process.exit(1), 10000).unref();
   };

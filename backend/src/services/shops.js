@@ -46,4 +46,56 @@ async function planUsage(db, shop) {
   return { plan: shop.subscription_plan || 'starter', used: used.rows[0].c, limit };
 }
 
-module.exports = { seedDefaultMenu, shopClosedReason, planUsage };
+// The shop's "today" is taken in its time zone: a cake ordered at 00:30 in
+// Ashgabat is for that day, whatever the server's clock says.
+const TIME_ZONE = process.env.APP_TIMEZONE || 'Asia/Ashgabat';
+
+async function shopToday(db) {
+  const r = await db.query("SELECT to_char((NOW() AT TIME ZONE $1)::date, 'YYYY-MM-DD') AS d", [TIME_ZONE]);
+  return r.rows[0].d;
+}
+
+// YYYY-MM-DD plus n days (calendar arithmetic, no time zones involved).
+function addDays(ymd, n) {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+// Dates in the next few months that already have max_orders_per_day
+// (cancelled orders do not count).
+async function busyDates(db, shop, from) {
+  if (!shop.max_orders_per_day) return [];
+  const r = await db.query(
+    `SELECT to_char(delivery_date, 'YYYY-MM-DD') AS d FROM orders
+      WHERE shop_id=$1 AND status <> 'cancelled' AND delivery_date >= $2::date AND delivery_date < $2::date + 120
+      GROUP BY delivery_date HAVING COUNT(*) >= $3 ORDER BY delivery_date`,
+    [shop.id, from, shop.max_orders_per_day]
+  );
+  return r.rows.map((x) => x.d);
+}
+
+// What the storefront needs to know to take an order.
+async function orderingRules(db, shop) {
+  const today = await shopToday(db);
+  return {
+    today,
+    min_lead_days: shop.min_lead_days ?? 1,
+    busy_dates: await busyDates(db, shop, today),
+    pickup_enabled: shop.pickup_enabled !== false || shop.delivery_enabled !== true,
+    delivery_enabled: shop.delivery_enabled === true,
+    delivery_fee: Number(shop.delivery_fee || 0),
+    pickup_address: shop.address || null,
+  };
+}
+
+// The owner's own shop row as sent to the dashboard (no link secrets).
+function ownerShopView(row) {
+  const { telegram_link_code, telegram_chat_id, ...rest } = row; // eslint-disable-line no-unused-vars
+  return { ...rest, telegram_linked: Boolean(telegram_chat_id) };
+}
+
+module.exports = {
+  seedDefaultMenu, shopClosedReason, planUsage,
+  TIME_ZONE, shopToday, addDays, busyDates, orderingRules, ownerShopView,
+};

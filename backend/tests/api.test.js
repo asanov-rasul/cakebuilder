@@ -12,6 +12,8 @@ const OWNER = { email: 'owner@shop.test', password: 'secret-123', full_name: 'Ow
 const ADMIN = { email: 'admin@platform.test', password: 'a-long-admin-password' };
 
 const price = (n) => Math.round(n * 100) / 100;
+// A date n days from now (UTC), as the order form sends it.
+const dayAhead = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 
 before(async () => {
   const url = await createDatabase('cb_api');
@@ -40,6 +42,7 @@ function order(over = {}) {
     shop_id: config.shop.id, customer_name: 'Ann', customer_phone: '+993 61 234567',
     shape_id: shape.id, size_id: size.id, filling_id: filling.id, cream_id: cream.id,
     decoration_ids: decor.map(d => d.id), cake_text: 'Happy', total_price: total,
+    delivery_date: dayAhead(5),
     ...over,
   };
 }
@@ -130,17 +133,20 @@ test('orders are priced on the server', async () => {
   assert.equal(tampered.status, 409);
   assert.equal(tampered.data.total_price, body.total_price);
 
-  for (const [over, why] of [
+  for (const [i, [over, why]] of [
     [{ filling_id: null }, 'missing filling'],
     [{ filling_id: 999999 }, 'unknown option'],
     [{ size_id: null }, 'missing size'],
     [{ website: 'http://spam' }, 'honeypot'],
     [{ customer_phone: 'abc' }, 'bad phone'],
     [{ delivery_date: '2000-01-01' }, 'past date'],
+    [{ delivery_date: '' }, 'no date'],
+    [{ delivery_date: dayAhead(-1) }, 'yesterday (lead time is 1 day)'],
+    [{ fulfillment: 'delivery', delivery_address: 'Street 1' }, 'delivery is off by default'],
     [{ delivery_date: '2999-01-01' }, 'date years ahead'],
     [{ shop_id: 'x' }, 'bad shop id'],
-  ]) {
-    const r = await call('POST', '/orders', { body: order(over), ip: '10.2.0.3' });
+  ].entries()) {
+    const r = await call('POST', '/orders', { body: order(over), ip: `10.2.1.${i}` });
     assert.equal(r.status, 400, why);
   }
 });
@@ -192,6 +198,73 @@ test('order list pagination and status updates are validated', async () => {
   assert.equal(reopen.status, 409, 'completed is final');
   assert.equal(reopen.data.status, 'completed');
   assert.equal((await call('PATCH', '/orders/999999/status', { token: ownerToken, body: { status: 'accepted' } })).status, 404);
+});
+
+test('order rules: day limit, delivery, tracking, history', async () => {
+  // Day limit: the second order for a full day is refused and the day is
+  // reported busy to the storefront.
+  const busyDay = dayAhead(20);
+  let upd = await call('PUT', '/shops/my', { token: ownerToken, body: { max_orders_per_day: 1 } });
+  assert.equal(upd.status, 200, JSON.stringify(upd.data));
+  assert.equal(upd.data.telegram_link_code, undefined, 'link secrets are not sent');
+  assert.equal((await call('POST', '/orders', { body: order({ delivery_date: busyDay }), ip: '10.8.0.1' })).status, 201);
+  const full = await call('POST', '/orders', { body: order({ delivery_date: busyDay }), ip: '10.8.0.2' });
+  assert.equal(full.status, 409);
+  assert.equal(full.data.code, 'day_full');
+  const cfg = (await call('GET', '/shops/myshop/config')).data;
+  assert.ok(cfg.ordering.busy_dates.includes(busyDay), JSON.stringify(cfg.ordering));
+  assert.equal(cfg.ordering.min_lead_days, 1);
+
+  // Lead time.
+  await call('PUT', '/shops/my', { token: ownerToken, body: { max_orders_per_day: null, min_lead_days: 3 } });
+  assert.equal((await call('POST', '/orders', { body: order({ delivery_date: dayAhead(1) }), ip: '10.8.0.3' })).status, 400);
+
+  // Delivery with a fee.
+  upd = await call('PUT', '/shops/my', { token: ownerToken, body: { delivery_enabled: true, delivery_fee: 20 } });
+  assert.equal(upd.status, 200, JSON.stringify(upd.data));
+  assert.equal((await call('PUT', '/shops/my', { token: ownerToken, body: { pickup_enabled: false, delivery_enabled: false } })).status, 400);
+  assert.equal((await call('POST', '/orders', { body: order({ fulfillment: 'delivery' }), ip: '10.8.0.4' })).status, 400, 'address required');
+  const body = order({ fulfillment: 'delivery', delivery_address: 'Magtymguly 5' });
+  const d = await call('POST', '/orders', { body, ip: '10.8.0.4' });
+  assert.equal(d.status, 201, JSON.stringify(d.data));
+  assert.equal(Number(d.data.total_price), price(body.total_price + 20));
+  assert.equal(d.data.cake_config.render.size.weight_kg, 2);
+
+  // Customer's tracking page and the status history.
+  const t = d.data.tracking_token;
+  assert.match(t, /^[A-Za-z0-9_-]{22}$/);
+  let track = await call('GET', `/orders/track/${t}`);
+  assert.equal(track.status, 200);
+  assert.equal(track.data.customer_phone, undefined, 'no phone on the public page');
+  assert.deepEqual(track.data.events.map(e => e.status), ['new']);
+  assert.equal((await call('PATCH', `/orders/${d.data.id}/status`, { token: ownerToken, body: { status: 'ready' } })).status, 200);
+  track = await call('GET', `/orders/track/${t}`);
+  assert.equal(track.data.status, 'ready');
+  assert.deepEqual(track.data.events.map(e => e.status), ['new', 'ready']);
+  assert.equal((await call('GET', '/orders/track/not-a-real-token-123')).status, 404);
+
+  // The order card endpoint.
+  const card = await call('GET', `/orders/shop/${d.data.id}`, { token: ownerToken });
+  assert.equal(card.status, 200);
+  assert.equal(card.data.events.length, 2);
+
+  // Funnel counters and analytics.
+  for (const event of ['view', 'view', 'start', 'checkout']) {
+    assert.equal((await call('POST', '/shops/myshop/events', { body: { event }, ip: '10.8.1.1' })).status, 204);
+  }
+  assert.equal((await call('POST', '/shops/myshop/events', { body: { event: 'bogus' }, ip: '10.8.1.1' })).status, 400);
+  const a = await call('GET', '/orders/shop/analytics?days=7', { token: ownerToken });
+  assert.equal(a.status, 200, JSON.stringify(a.data));
+  assert.deepEqual({ v: a.data.funnel.views, s: a.data.funnel.started, c: a.data.funnel.checkout }, { v: 2, s: 1, c: 1 });
+  assert.ok(a.data.funnel.orders >= 3);
+  assert.ok(a.data.average_order > 0);
+  assert.equal(a.data.daily.length, 7);
+  assert.ok(a.data.popular.fillings.length >= 1);
+  assert.equal((await call('GET', '/orders/shop/analytics?days=5', { token: ownerToken })).status, 400);
+
+  // Telegram is not configured in tests.
+  assert.deepEqual((await call('GET', '/shops/my/telegram', { token: ownerToken })).data, { available: false, linked: false });
+  assert.equal((await call('POST', '/shops/my/telegram/link', { token: ownerToken })).status, 503);
 });
 
 test('admin: transactions, validation, soft delete', async () => {
