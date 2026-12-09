@@ -1,0 +1,58 @@
+.screen { min-height: 100vh; background: var(--gray-100, #f1f1f1); padding: 16px 12px 40px; }
+.screenMsg { min-height: 60vh; display: grid; place-items: center; color: var(--gray-500); }
+.toolbar { max-width: 210mm; margin: 0 auto 12px; display: flex; justify-content: space-between; gap: 8px; }
+
+/* The sheet is always light: it is printed on white paper. */
+.sheet {
+  max-width: 210mm; margin: 0 auto; background: #fff; color: #2b1a12;
+  padding: 12mm; border-radius: 6px; box-shadow: 0 4px 24px rgba(0,0,0,.12);
+  font-size: 13px;
+}
+.head { display: flex; justify-content: space-between; gap: 16px; border-bottom: 2px solid #2b1a12; padding-bottom: 10px; }
+.shop { font-weight: 700; font-size: 15px; }
+.number { font-size: 26px; font-weight: 800; letter-spacing: .02em; }
+.small { color: #7a6a60; font-size: 12px; }
+.due { text-align: right; }
+.dueLabel { text-transform: uppercase; font-size: 11px; letter-spacing: .12em; color: #7a6a60; }
+.dueDate { font-size: 24px; font-weight: 800; text-transform: capitalize; line-height: 1.1; }
+.dueTime { font-size: 30px; font-weight: 800; line-height: 1.1; }
+.dueHow { font-size: 13px; font-weight: 600; max-width: 80mm; margin-left: auto; }
+
+.views { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
+.view { margin: 0; text-align: center; border: 1px solid #eee3da; border-radius: 8px; padding: 4px; background: #fbf7f3; }
+.viewBig { grid-column: span 2; }
+.view img { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; }
+.view figcaption { font-size: 11px; color: #7a6a60; text-transform: uppercase; letter-spacing: .08em; }
+.placeholder { aspect-ratio: 1; display: grid; place-items: center; color: #7a6a60; font-size: 12px; padding: 8px; }
+
+.body { display: grid; grid-template-columns: 1.5fr 1fr; gap: 18px; }
+.body h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: #7a6a60; margin: 10px 0 4px; font-weight: 700; }
+.body h2:first-child { margin-top: 0; }
+.specRow { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px dashed #e7dbd1; }
+.specRow span { color: #7a6a60; }
+.specRow strong { text-align: right; }
+.writing { margin-top: 10px; padding: 10px; border: 2px solid #2b1a12; border-radius: 8px; }
+.writing span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: #7a6a60; }
+.writing strong { font-size: 20px; }
+.comment { margin-top: 10px; }
+.comment span { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: #7a6a60; }
+.comment p { margin: 2px 0 0; white-space: pre-line; }
+.customer { font-size: 16px; font-weight: 700; }
+.phone { font-size: 16px; }
+.checklist { list-style: none; padding: 0; margin: 0; }
+.checklist li { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.box { width: 14px; height: 14px; border: 1.5px solid #2b1a12; border-radius: 3px; flex-shrink: 0; }
+
+@media (max-width: 640px) {
+  .sheet { padding: 16px; }
+  .head { flex-direction: column; } .due { text-align: left; } .dueHow { margin-left: 0; }
+  .views { grid-template-columns: repeat(2, 1fr); }
+  .body { grid-template-columns: 1fr; }
+}
+
+@media print {
+  @page { size: A4; margin: 8mm; }
+  .screen { background: #fff; padding: 0; }
+  .toolbar { display: none; }
+  .sheet { box-shadow: none; padding: 0; max-width: none; border-radius: 0; }
+}

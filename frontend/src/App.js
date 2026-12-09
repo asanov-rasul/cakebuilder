@@ -14,6 +14,8 @@ const RegisterPage   = lazy(() => import('./pages/RegisterPage'));
 const ShopPage       = lazy(() => import('./pages/ShopPage'));
 const ShopDashboard  = lazy(() => import('./pages/ShopDashboard'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const TrackPage      = lazy(() => import('./pages/TrackPage'));
+const OrderCardPage  = lazy(() => import('./pages/OrderCardPage'));
 
 const Loader = () => <div className="page-loader"><div className="spinner" /></div>;
 
@@ -74,6 +76,8 @@ export default function App() {
           <Route path="/login"      element={<PublicOnlyRoute><LoginPage /></PublicOnlyRoute>} />
           <Route path="/register"   element={<PublicOnlyRoute><RegisterPage /></PublicOnlyRoute>} />
           <Route path="/shop/:slug" element={<ShopPage />} />
+          <Route path="/order/:token" element={<TrackPage />} />
+          <Route path="/print/order/:id" element={<PrivateRoute role="shop_owner"><OrderCardPage /></PrivateRoute>} />
           <Route path="/dashboard/*" element={<PrivateRoute role="shop_owner"><ShopDashboard /></PrivateRoute>} />
           <Route path="/admin/*"    element={<PrivateRoute role="admin"><AdminDashboard /></PrivateRoute>} />
           <Route path="*"           element={<Navigate to="/" replace />} />
