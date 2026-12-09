@@ -34,13 +34,12 @@ function shopClosedReason(shop, now = new Date()) {
 // Orders used this calendar month against the plan's max_orders
 // (subscription_plans; NULL = unlimited). `db` is anything with .query.
 async function planUsage(db, shop) {
-  const [plan, used] = await Promise.all([
-    db.query('SELECT max_orders FROM subscription_plans WHERE slug=$1', [shop.subscription_plan || 'starter']),
-    db.query(
-      "SELECT COUNT(*)::int AS c FROM orders WHERE shop_id=$1 AND created_at >= date_trunc('month', NOW())",
-      [shop.id]
-    ),
-  ]);
+  // Sequential: `db` may be a single transaction client.
+  const plan = await db.query('SELECT max_orders FROM subscription_plans WHERE slug=$1', [shop.subscription_plan || 'starter']);
+  const used = await db.query(
+    "SELECT COUNT(*)::int AS c FROM orders WHERE shop_id=$1 AND created_at >= date_trunc('month', NOW())",
+    [shop.id]
+  );
   const limit = plan.rows[0]?.max_orders ?? null;
   return { plan: shop.subscription_plan || 'starter', used: used.rows[0].c, limit };
 }

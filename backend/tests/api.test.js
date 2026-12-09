@@ -162,6 +162,13 @@ test('closed shops and plan limits stop orders', async () => {
     assert.equal(r.status, 403, 'monthly limit reached');
     const stats = await call('GET', '/orders/shop/stats', { token: ownerToken });
     assert.deepEqual(stats.data.plan_usage, { plan: 'starter', used: 1, limit: 1 });
+
+    // Simultaneous orders cannot overshoot the limit.
+    await api.db.query(`UPDATE subscription_plans SET max_orders = 3 WHERE slug='starter'`);
+    const burst = await Promise.all([1, 2, 3, 4, 5, 6].map(i =>
+      call('POST', '/orders', { body: order(), ip: `10.4.1.${i}` })));
+    assert.equal(burst.filter(r => r.status === 201).length, 2, 'exactly the two free slots are taken');
+    assert.ok(burst.every(r => r.status === 201 || r.status === 403));
   } finally {
     await api.db.query(`UPDATE subscription_plans SET max_orders = 100 WHERE slug='starter'`);
   }
@@ -178,6 +185,13 @@ test('order list pagination and status updates are validated', async () => {
   const upd = await call('PATCH', `/orders/${id}/status`, { token: ownerToken, body: { status: 'accepted' } });
   assert.equal(upd.status, 200);
   assert.ok(new Date(upd.data.updated_at) >= new Date(upd.data.created_at));
+  assert.equal((await call('PATCH', `/orders/${id}/status`, { token: ownerToken, body: { status: 'accepted' } })).status, 200, 'same status is a no-op');
+  assert.equal((await call('PATCH', `/orders/${id}/status`, { token: ownerToken, body: { status: 'new' } })).status, 409, 'no going back');
+  assert.equal((await call('PATCH', `/orders/${id}/status`, { token: ownerToken, body: { status: 'completed' } })).status, 200);
+  const reopen = await call('PATCH', `/orders/${id}/status`, { token: ownerToken, body: { status: 'cancelled' } });
+  assert.equal(reopen.status, 409, 'completed is final');
+  assert.equal(reopen.data.status, 'completed');
+  assert.equal((await call('PATCH', '/orders/999999/status', { token: ownerToken, body: { status: 'accepted' } })).status, 404);
 });
 
 test('admin: transactions, validation, soft delete', async () => {

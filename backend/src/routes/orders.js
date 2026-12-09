@@ -9,6 +9,16 @@ const { v, handle } = require('../validate');
 
 const STATUSES = ['new', 'accepted', 'in_progress', 'completed', 'cancelled'];
 
+// Which statuses an order may move to from each status. Completed and
+// cancelled are final: a mis-click must not reopen a delivered order.
+const NEXT = {
+  new:         ['accepted', 'in_progress', 'completed', 'cancelled'],
+  accepted:    ['in_progress', 'completed', 'cancelled'],
+  in_progress: ['completed', 'cancelled'],
+  completed:   [],
+  cancelled:   [],
+};
+
 // CB- + 8 random base32 characters: ~10^12 combinations, no time-based
 // collisions. Still retried on the (unlikely) UNIQUE violation.
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -116,12 +126,6 @@ router.post('/', handle(async (req, res) => {
   const closed = shopClosedReason(shop);
   if (closed) return res.status(403).json({ error: closed });
 
-  // Plan limit (e.g. Starter: 100 orders per calendar month).
-  const usage = await planUsage(db, shop);
-  if (usage.limit !== null && usage.used >= usage.limit) {
-    return res.status(403).json({ error: 'This shop cannot accept more online orders this month, please call the shop' });
-  }
-
   const priced = await priceOrder(db, shop, {
     shape_id: body.shape_id,
     size_id: body.size_id,
@@ -156,9 +160,17 @@ router.post('/', handle(async (req, res) => {
     delivery_date || null, delivery_time || null, comment || null,
   ];
 
+  const LIMIT_REACHED = 'This shop cannot accept more online orders this month, please call the shop';
   for (let attempt = 0; ; attempt++) {
     try {
-      const result = await db.query(
+      // The plan limit (e.g. Starter: 100 orders per calendar month) is
+      // checked and the order inserted under a per-shop lock, so two
+      // simultaneous orders cannot both take the last free slot.
+      const created = await db.withTransaction(async (client) => {
+        await client.query('SELECT pg_advisory_xact_lock($1, $2)', [7301, shop.id]);
+        const usage = await planUsage(client, shop);
+        if (usage.limit !== null && usage.used >= usage.limit) return null;
+        const result = await client.query(
         `INSERT INTO orders (
           shop_id, customer_name, customer_phone,
           cake_shape, cake_size_kg, cake_filling, cake_cream,
@@ -166,8 +178,11 @@ router.post('/', handle(async (req, res) => {
           delivery_date, delivery_time, comment, order_number
         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,
         [...values, generateOrderNumber()]
-      );
-      return res.status(201).json(result.rows[0]);
+        );
+        return result.rows[0];
+      });
+      if (!created) return res.status(403).json({ error: LIMIT_REACHED });
+      return res.status(201).json(created);
     } catch (err) {
       if (err.code === '23505' && err.constraint === 'orders_order_number_key' && attempt < 3) continue;
       throw err;
@@ -179,12 +194,15 @@ router.post('/', handle(async (req, res) => {
 router.patch('/:id/status', ownerOnly, handle(async (req, res) => {
   const id = v.id(req.params.id, 'order');
   const status = v.oneOf(req.body?.status, 'status', STATUSES);
+  const from = Object.keys(NEXT).filter(s => s === status || NEXT[s].includes(status));
   const result = await db.query(
-    'UPDATE orders SET status=$1 WHERE id=$2 AND shop_id=$3 RETURNING *',
-    [status, id, req.shop.id]
+    'UPDATE orders SET status=$1 WHERE id=$2 AND shop_id=$3 AND status = ANY($4) RETURNING *',
+    [status, id, req.shop.id, from]
   );
-  if (!result.rows.length) return res.status(404).json({ error: 'Order not found' });
-  res.json(result.rows[0]);
+  if (result.rows.length) return res.json(result.rows[0]);
+  const exists = await db.query('SELECT status FROM orders WHERE id=$1 AND shop_id=$2', [id, req.shop.id]);
+  if (!exists.rows.length) return res.status(404).json({ error: 'Order not found' });
+  res.status(409).json({ error: `An order that is ${exists.rows[0].status.replace('_', ' ')} cannot be changed to ${status.replace('_', ' ')}`, status: exists.rows[0].status });
 }));
 
 module.exports = router;
