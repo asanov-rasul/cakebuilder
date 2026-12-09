@@ -22,9 +22,9 @@ export default function LandingPage() {
       const { width: w, height: h } = el;
       ctx.clearRect(0, 0, w, h);
       const blobs = [
-        { x: w*0.25 + Math.sin(time)*w*0.08,   y: h*0.35 + Math.cos(time*0.7)*h*0.06,  r: w*0.28, c: 'rgba(232,97,74,0.13)' },
+        { x: w*0.25 + Math.sin(time)*w*0.08,   y: h*0.35 + Math.cos(time*0.7)*h*0.06,  r: w*0.28, c: 'rgba(194,24,91,0.13)' },
         { x: w*0.75 + Math.cos(time*0.9)*w*0.06,y: h*0.55 + Math.sin(time*1.1)*h*0.08, r: w*0.22, c: 'rgba(212,165,116,0.12)' },
-        { x: w*0.5  + Math.sin(time*1.3)*w*0.05,y: h*0.2  + Math.cos(time*0.8)*h*0.05, r: w*0.18, c: 'rgba(232,97,74,0.08)' },
+        { x: w*0.5  + Math.sin(time*1.3)*w*0.05,y: h*0.2  + Math.cos(time*0.8)*h*0.05, r: w*0.18, c: 'rgba(194,24,91,0.08)' },
       ];
       blobs.forEach(b => {
         const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);

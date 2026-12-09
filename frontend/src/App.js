@@ -62,9 +62,9 @@ export default function App() {
         <Toaster
           position="top-right"
           toastOptions={{
-            style: { fontFamily: 'DM Sans, sans-serif', fontSize: '14px', borderRadius: '10px' },
+            style: { fontFamily: 'var(--font-body)', fontSize: '14px', borderRadius: '10px' },
             success: { iconTheme: { primary: '#6b8f71', secondary: '#fff' } },
-            error:   { iconTheme: { primary: '#e8614a', secondary: '#fff' } },
+            error:   { iconTheme: { primary: 'var(--rose)', secondary: '#fff' } },
           }}
         />
         <ErrorBoundary fallback={<AppCrash />}>

@@ -85,7 +85,7 @@ function ColorPicker({ value, onChange }) {
             onClick={() => { onChange(col); setOpen(false); }}
             style={{
               width: 26, height: 26, borderRadius: 7, background: col,
-              border: value === col ? '2.5px solid #e8614a' : '1.5px solid #e5e7eb',
+              border: value === col ? '2.5px solid var(--rose)' : '1.5px solid #e5e7eb',
               cursor: 'pointer', transition: 'transform 0.1s',
             }}
             onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.15)'}
@@ -113,7 +113,7 @@ function ColorPicker({ value, onChange }) {
           background: '#fff', cursor: 'pointer',
           fontSize: 12, color: '#6b7280', fontWeight: 500,
         }}
-        onMouseEnter={e => e.currentTarget.style.borderColor = '#e8614a'}
+        onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--rose)'}
         onMouseLeave={e => e.currentTarget.style.borderColor = '#e5e7eb'}
       >
         <span style={{
