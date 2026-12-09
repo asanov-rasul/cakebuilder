@@ -13,12 +13,17 @@
 }
 .viewer:active { cursor: grabbing; }
 
-.canvas {
+.canvasHost, .canvas {
   width: 100%;
   height: 100%;
   display: block;
-  outline: none;
 }
+
+/* Horizontal drags rotate the cake; vertical swipes still scroll the page. */
+.canvas { touch-action: pan-y; outline: none; }
+
+.canvasHost { border-radius: inherit; }
+.canvasHost:focus-visible { outline: 3px solid var(--rose); outline-offset: -3px; }
 
 .hint {
   position: absolute;
@@ -35,7 +40,7 @@
 
 /* Label at top */
 .viewer::before {
-  content: '3D Preview';
+  content: attr(data-label);
   position: absolute;
   top: 12px;
   left: 16px;
