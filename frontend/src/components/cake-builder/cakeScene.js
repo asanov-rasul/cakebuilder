@@ -551,14 +551,96 @@ function roundBody(target, o, t0, tl, tag) {
   }
 }
 
+/* ── Square body (optionally one rectangular part of it) ───────────────── */
+const SQ_CUT = 0.36;   // half-width of the square cut, as a share of the half side
+const SQ_DEPTH = 0.45; // where the cut ends (z), as a share of the half side
+// Builds sponge layers, filling and cream for the rectangle x0..x1 × z0..z1
+// of a square cake of half side R. Sides on the cake's outline get the cream
+// coat; inner sides stay open and show the layers. `cutMode` uses a cream
+// slab on top (the thin noisy sheet would show a gap at a cut).
+function squareBody(target, o, [x0, x1], [z0, z1], tag, cutMode) {
+  const { radius: R, layerH, layers, gapH, totalH, fC, cC, cream } = o;
+  const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const edge = (v) => Math.abs(Math.abs(v) - R) < 1e-6;
+  const spongeMats = [spongeMat(fC.mid), spongeMat(fC.base)];
+  const fillMat = creamMat(fC.light, { roughness: 0.5 });
+  for (let i = 0; i < layers; i++) {
+    const geo = scaleUV(new THREE.BoxGeometry(w, layerH, d, 4, 2, 4), Math.max(w, d) / TEX_UNIT, layerH / TEX_UNIT);
+    geo.translate(cx, layerH / 2, cz);
+    const sponge = new THREE.Mesh(geo, spongeMats[i % 2]);
+    sponge.position.y = i * (layerH + gapH);
+    sponge.castShadow = true; sponge.receiveShadow = true;
+    tag(sponge, 'sponge', i);
+    target.add(sponge);
+    if (i < layers - 1) {
+      // Set back 2 % from the outline only, so it fills the cut face.
+      const ix0 = edge(x0) ? x0 + R * 0.02 : x0, ix1 = edge(x1) ? x1 - R * 0.02 : x1;
+      const iz0 = edge(z0) ? z0 + R * 0.02 : z0, iz1 = edge(z1) ? z1 - R * 0.02 : z1;
+      const fg = new THREE.BoxGeometry(ix1 - ix0, gapH, iz1 - iz0);
+      fg.translate((ix0 + ix1) / 2, gapH / 2, (iz0 + iz1) / 2);
+      const fm = new THREE.Mesh(fg, fillMat);
+      fm.position.y = sponge.position.y + layerH;
+      tag(fm, 'sponge', i + 0.5);
+      target.add(fm);
+    }
+  }
+  if (!cream) return;
+
+  const coat = new THREE.Group();
+  const T = 0.014; // coat thickness
+  const sideMat = creamMat(cC.side, { roughness: 0.55, bumpMap: streakBump(), bumpScale: 1.4 });
+  const topMat = creamMat(cC.top, { roughness: 0.42, clearcoat: 0.2, clearcoatRoughness: 0.45 });
+  const H = totalH + T;
+  // Extends a span by the coat thickness where it meets the cake's corner.
+  const span = (a, b) => [edge(a) ? a - T : a, edge(b) ? b + T : b];
+  const panel = (len, px, pz, ry) => {
+    const pg = scaleUV(new THREE.PlaneGeometry(len, H, 2, 8), len / TEX_UNIT, totalH / TEX_UNIT);
+    const p = pg.attributes.position;
+    // Noise along the cake's outline in world units, so neighbouring panels
+    // of a cut cake bulge the same way where they meet (no seam).
+    const along = (lx) => ry === 0 ? px + lx : ry === Math.PI ? -(px - lx) + 9 : ry > 0 ? -(pz - lx) + 17 : pz + lx + 23;
+    for (let v = 0; v < p.count; v++) {
+      const ends = Math.abs(Math.abs(p.getX(v)) - len / 2) < 1e-6;
+      p.setZ(v, ends ? 0 : snoise(along(p.getX(v)), p.getY(v), 8) * 0.005);
+    }
+    pg.computeVertexNormals();
+    const pm = new THREE.Mesh(pg, sideMat);
+    pm.position.set(px, H / 2, pz); pm.rotation.y = ry; pm.castShadow = true;
+    coat.add(pm);
+  };
+  const [sx0, sx1] = span(x0, x1), [sz0, sz1] = span(z0, z1);
+  if (edge(z1)) panel(sx1 - sx0, (sx0 + sx1) / 2, z1 + T, 0);
+  if (edge(z0)) panel(sx1 - sx0, (sx0 + sx1) / 2, z0 - T, Math.PI);
+  if (edge(x1)) panel(sz1 - sz0, x1 + T, (sz0 + sz1) / 2, Math.PI / 2);
+  if (edge(x0)) panel(sz1 - sz0, x0 - T, (sz0 + sz1) / 2, -Math.PI / 2);
+
+  let top;
+  if (cutMode) {
+    const tg = new THREE.BoxGeometry(sx1 - sx0, 0.018, sz1 - sz0);
+    tg.translate((sx0 + sx1) / 2, totalH + 0.009, (sz0 + sz1) / 2);
+    top = new THREE.Mesh(tg, topMat);
+  } else {
+    const tg = new THREE.PlaneGeometry(sx1 - sx0, sz1 - sz0, 16, 16);
+    const tp = tg.attributes.position;
+    for (let v = 0; v < tp.count; v++) tp.setZ(v, snoise(tp.getX(v), tp.getY(v), 6) * 0.010);
+    tg.computeVertexNormals();
+    top = new THREE.Mesh(tg, topMat);
+    top.rotation.x = -Math.PI / 2; top.position.set((sx0 + sx1) / 2, totalH + 0.01, (sz0 + sz1) / 2);
+  }
+  top.receiveShadow = true; top.castShadow = true;
+  coat.add(top);
+  tag(coat, 'cream', layers + 0.3);
+  target.add(coat);
+}
+
 // Builds the cake group (bottom at y = 0, standing on the stand) and the
 // stand group. state: { shape, size, filling, cream, decorations, hasText, cut }
-// `cut` (round cakes only) removes a slice and pulls it out, so the filling
+// `cut` removes a slice (a wedge, or a rectangle on square cakes) and pulls it out, so the filling
 // shows. Every part carries userData.role / order for the assembly animation.
 export function buildCakeModel(state) {
   const { shape, size, filling, cream, decorations = [], hasText, cut = false } = state;
   const isSquare = isSquareShape(shape);
-  const showCut = !!cut && !isSquare;
+  const showCut = !!cut;
   const { radius, layerH, layers, gapH } = cakeDims(size?.weight_kg, isSquare);
   const fC = fillingPalette(filling);
   const cC = creamPalette(cream);
@@ -568,57 +650,37 @@ export function buildCakeModel(state) {
   const parts = [];
   const tag = (obj, role, order) => { obj.userData.role = role; obj.userData.order = order; parts.push(obj); };
 
-  const GAP = showCut ? Math.PI / 3.4 : 0;
+  const GAP = showCut && !isSquare ? Math.PI / 3.4 : 0;
   // Angle of a top position, in the cylinder convention (0 = towards +z).
-  const inGap = (x, z) => showCut && Math.abs(Math.atan2(x, z)) < GAP / 2 + 0.05;
+  const inGap = (x, z) => showCut && (isSquare
+    ? Math.abs(x) < SQ_CUT * radius + 0.04 && z > SQ_DEPTH * radius - 0.04
+    : Math.abs(Math.atan2(x, z)) < GAP / 2 + 0.05);
   const o = { radius, layerH, layers, gapH, totalH, fC, cC, cream };
 
   /* Body */
   let slice = null;
   if (isSquare) {
-    const spongeMats = [spongeMat(fC.mid), spongeMat(fC.base)];
-    const fillMat = creamMat(fC.light, { roughness: 0.5 });
-    for (let i = 0; i < layers; i++) {
-      const geo = new THREE.BoxGeometry(radius * 2, layerH, radius * 2, 4, 2, 4);
-      geo.translate(0, layerH / 2, 0);
-      const sponge = new THREE.Mesh(geo, spongeMats[i % 2]);
-      sponge.position.y = i * (layerH + gapH);
-      sponge.castShadow = true; sponge.receiveShadow = true;
-      tag(sponge, 'sponge', i);
-      group.add(sponge);
-      if (i < layers - 1) {
-        const fg = new THREE.BoxGeometry(radius * 1.96, gapH, radius * 1.96);
-        fg.translate(0, gapH / 2, 0);
-        const fm = new THREE.Mesh(fg, fillMat);
-        fm.position.y = sponge.position.y + layerH;
-        tag(fm, 'sponge', i + 0.5);
-        group.add(fm);
-      }
-    }
-    if (cream) {
-      const coat = new THREE.Group();
-      const sideMat = creamMat(cC.side, { roughness: 0.55, bumpMap: streakBump(), bumpScale: 1.4 });
-      const topMat = creamMat(cC.top, { roughness: 0.42, clearcoat: 0.2, clearcoatRoughness: 0.45 });
-      const pw = radius * 2 + 0.028;
-      [[0, radius + 0.014, 0], [0, -(radius + 0.014), Math.PI], [radius + 0.014, 0, Math.PI / 2], [-(radius + 0.014), 0, -Math.PI / 2]]
-        .forEach(([px, pz, ry]) => {
-          const pg = scaleUV(new THREE.PlaneGeometry(pw, totalH + 0.014, 2, 8), pw / TEX_UNIT, totalH / TEX_UNIT);
-          const p = pg.attributes.position;
-          for (let v = 0; v < p.count; v++) p.setZ(v, snoise(p.getX(v), p.getY(v), 8) * 0.005);
-          pg.computeVertexNormals();
-          const pm = new THREE.Mesh(pg, sideMat);
-          pm.position.set(px, (totalH + 0.014) / 2, pz); pm.rotation.y = ry; pm.castShadow = true;
-          coat.add(pm);
-        });
-      const tg = new THREE.PlaneGeometry(radius * 2 + 0.028, radius * 2 + 0.028, 16, 16);
-      const tp = tg.attributes.position;
-      for (let v = 0; v < tp.count; v++) tp.setZ(v, snoise(tp.getX(v), tp.getY(v), 6) * 0.010);
-      tg.computeVertexNormals();
-      const top = new THREE.Mesh(tg, topMat);
-      top.rotation.x = -Math.PI / 2; top.position.y = totalH + 0.01; top.receiveShadow = true;
-      coat.add(top);
-      tag(coat, 'cream', layers + 0.3);
-      group.add(coat);
+    const R = radius;
+    if (!showCut) {
+      squareBody(group, o, [-R, R], [-R, R], tag, false);
+    } else {
+      // Three parts around a rectangular piece cut from the front edge
+      // halfway in. The piece stands on the stand in front of the cake,
+      // turned a little, so it reads as a separate serving.
+      const hw = SQ_CUT * R, zc = SQ_DEPTH * R;
+      squareBody(group, o, [-R, -hw], [-R, R], tag, true);
+      squareBody(group, o, [hw, R], [-R, R], tag, true);
+      squareBody(group, o, [-hw, hw], [-R, zc], tag, true);
+      slice = new THREE.Group();
+      const piece = new THREE.Group();
+      squareBody(piece, o, [-hw, hw], [zc, R], () => {}, true);
+      const cz = (zc + R) / 2;
+      piece.position.z = -cz; // pivot at the piece's centre
+      slice.add(piece);
+      slice.position.z = R * 1.42;
+      slice.rotation.y = -0.3;
+      tag(slice, 'slice', layers + 2.6);
+      group.add(slice);
     }
   } else {
     roundBody(group, o, GAP / 2, TAU - GAP, tag);
@@ -672,6 +734,7 @@ export function buildCakeModel(state) {
           for (let k = 0; k < count; k++) {
             const u = -e + (2 * e * k) / count;
             const [x, z] = [[u, e], [e, -u], [-u, -e], [-e, u]][side];
+            if (inGap(x, z)) continue;
             border.add('rosette', rosette, [x, y, z], [0, k * 0.7, 0], [s, s, s]);
           }
         }
@@ -760,7 +823,7 @@ export function buildCakeModel(state) {
   }
 
   // Stand: top surface at y = 0, where the cake stands.
-  const pr = isSquare ? radius * 1.55 + 0.1 : radius * 1.18 + 0.12;
+  const pr = isSquare ? radius * (showCut ? 1.66 : 1.55) + 0.12 : radius * 1.18 + 0.12;
   const plate = buildStand(pr);
 
   for (const p of parts) p.userData.baseY = p.position.y;

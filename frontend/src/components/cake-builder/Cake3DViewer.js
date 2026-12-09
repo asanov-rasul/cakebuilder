@@ -58,9 +58,8 @@ export default function Cake3DViewer() {
     shallow,
   );
   const cakeText = useCakeStore((s) => s.cakeText);
-  const isSquare = /square|квадр|inedördül/i.test(`${shape?.slug || ''} ${shape?.name || ''}`);
   // The slice comes out by itself while the filling is being chosen.
-  const cut = !isSquare && (cutChoice ?? step === FILLING_STEP);
+  const cut = cutChoice ?? step === FILLING_STEP;
   const cutRef = useRef(cut);
   cutRef.current = cut;
 
@@ -320,7 +319,7 @@ export default function Cake3DViewer() {
         aria-label={`${B.preview3d}. ${B.dragRotate}`}
         tabIndex={0}
       />
-      {!isSquare && filling && (
+      {filling && (
         <button
           type="button"
           className={`${styles.cutBtn} ${cut ? styles.cutOn : ''}`}

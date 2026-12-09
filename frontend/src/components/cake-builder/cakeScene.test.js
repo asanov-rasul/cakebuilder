@@ -35,4 +35,15 @@ describe('cake model', () => {
     expect(creamPalette({ name: 'Шоколадный крем' }).top).toBe(0x2a0e04);
     expect(creamPalette({ name: 'Anything', color: '#336699' }).side).toBe(0x336699);
   });
+
+  it('cuts a slice out of round and square cakes', () => {
+    const square = { ...base, shape: { id: 2, slug: 'square', name: 'Квадратный' } };
+    for (const shape of [base.shape, square.shape]) {
+      const m = buildCakeModel({ ...base, shape, cut: true, decorations: [{ id: 1, name: 'Ягоды' }] });
+      expect(m.cut).toBe(true);
+      expect(m.slice).toBeTruthy();
+      expect(m.slice.position.z).toBeGreaterThan(0); // pulled towards the viewer
+    }
+    expect(buildCakeModel(base).slice).toBeNull();
+  });
 });
