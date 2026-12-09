@@ -5,8 +5,11 @@ require('dotenv').config();
 const { loginLimiter, registerLimiter, orderLimiter, apiLimiter } = require('./middleware/rateLimit');
 const db = require('./db');
 
-if (!process.env.JWT_SECRET) {
-  console.error('JWT_SECRET is not set; refusing to start');
+const { jwtSecretProblem } = require('./config');
+
+const secretProblem = jwtSecretProblem(process.env.JWT_SECRET, process.env.NODE_ENV);
+if (secretProblem) {
+  console.error(`${secretProblem}; refusing to start`);
   process.exit(1);
 }
 
