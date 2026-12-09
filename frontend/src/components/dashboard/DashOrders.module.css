@@ -111,7 +111,7 @@
 }
 .modalPrice { font-family: var(--font-display); font-size: 28px; color: var(--chocolate); font-weight: 400; }
 .modalFooter {
-  display: flex; justify-content: flex-end; gap: 10px; align-items: center;
+  display: flex; justify-content: flex-end; gap: 10px; align-items: center; flex-wrap: wrap;
   padding: 16px 24px;
   border-top: 1px solid var(--gray-100);
   background: var(--gray-50);
@@ -143,3 +143,14 @@
 
 .emptyEmoji { color: var(--gray-300); display: flex; justify-content: center; }
 .closeBtn { display: inline-flex; align-items: center; justify-content: center; }
+
+.linkRow {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--cream, #fdf8f3); font-size: 14px;
+}
+.linkRow > span { color: var(--gray-500); }
+.linkActions { display: flex; align-items: center; gap: 8px; }
+.trackLink { color: var(--rose); font-weight: 600; text-decoration: none; }
+
+/* The order card link sits on the left, the status actions on the right. */
+.modalFooter > a:first-child { margin-right: auto; }

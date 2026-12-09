@@ -6,6 +6,7 @@ import DashOrders   from '../components/dashboard/DashOrders';
 import DashMenu     from '../components/dashboard/DashMenu';
 import DashPricing  from '../components/dashboard/DashPricing';
 import DashProfile  from '../components/dashboard/DashProfile';
+import DashAnalytics from '../components/dashboard/DashAnalytics';
 import { useLang, LangSwitcher } from '../i18n';
 import Icon from '../components/Icon';
 import styles from './ShopDashboard.module.css';
@@ -20,6 +21,7 @@ export default function ShopDashboard() {
   const NAV = [
     { path: 'overview', label: D.nav.overview, icon: 'chart' },
     { path: 'orders',   label: D.nav.orders,   icon: 'box' },
+    { path: 'analytics', label: D.nav.analytics, icon: 'trend' },
     { path: 'menu',     label: D.nav.menu,     icon: 'menu' },
     { path: 'pricing',  label: D.nav.pricing,  icon: 'tag' },
     { path: 'profile',  label: D.nav.profile,  icon: 'store' },
@@ -94,6 +96,7 @@ export default function ShopDashboard() {
             <Route index element={<Navigate to="overview" replace />} />
             <Route path="overview" element={<DashOverview />} />
             <Route path="orders"   element={<DashOrders />} />
+            <Route path="analytics" element={<DashAnalytics />} />
             <Route path="menu"     element={<DashMenu />} />
             <Route path="pricing"  element={<DashPricing />} />
             <Route path="profile"  element={<DashProfile />} />

@@ -28,6 +28,7 @@ export default function DashOverview() {
     new:         { bg: '#dbeafe', color: '#1d4ed8', label: ST.new },
     accepted:    { bg: '#fef3c7', color: '#92400e', label: ST.accepted },
     in_progress: { bg: '#e0e7ff', color: '#3730a3', label: ST.in_progress },
+    ready:       { bg: '#fce7f3', color: '#9d174d', label: ST.ready },
     completed:   { bg: '#d1fae5', color: '#065f46', label: ST.completed },
     cancelled:   { bg: '#fee2e2', color: '#991b1b', label: ST.cancelled },
   };

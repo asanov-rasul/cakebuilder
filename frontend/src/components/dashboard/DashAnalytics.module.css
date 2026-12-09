@@ -1,0 +1,44 @@
+.page { display: flex; flex-direction: column; gap: 18px; }
+.pageHeader { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.title { font-family: var(--font-display); font-weight: 400; font-size: 30px; color: var(--chocolate); }
+.sub { color: var(--gray-500); font-size: 14px; margin-top: 2px; }
+.periods { display: flex; gap: 4px; padding: 4px; background: var(--gray-100); border-radius: 12px; }
+.period { border: 0; background: transparent; padding: 8px 14px; border-radius: 9px; font-weight: 600; color: var(--gray-600); cursor: pointer; }
+.periodOn { background: var(--white); color: var(--chocolate); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.loading { display: grid; place-items: center; padding: 60px; }
+.muted { color: var(--gray-500); font-size: 14px; }
+
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+@media (max-width: 720px) { .tiles { grid-template-columns: 1fr; } }
+.tile, .card {
+  background: var(--white); border: 1px solid var(--gray-100); border-radius: var(--radius-xl, 20px);
+  padding: 20px; box-shadow: var(--shadow);
+}
+.tileNum { font-family: var(--font-display); font-size: 34px; color: var(--chocolate); line-height: 1.1; }
+.tileNum small { font-size: 15px; color: var(--gray-500); }
+.tileLabel { color: var(--gray-500); font-size: 13px; margin-top: 4px; }
+.cardTitle { font-size: 16px; font-weight: 700; color: var(--chocolate); margin: 0 0 14px; }
+
+.barRow { display: grid; grid-template-columns: minmax(120px, 34%) 1fr 48px; align-items: center; gap: 12px; padding: 5px 0; }
+.barLabel { display: flex; flex-direction: column; font-size: 14px; color: var(--chocolate); min-width: 0; }
+.barLabel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barLabel small { color: var(--gray-400); font-size: 12px; }
+.barTrack { height: 14px; background: var(--gray-100); border-radius: 4px; overflow: hidden; }
+.barFill { height: 100%; background: var(--rose); border-radius: 0 4px 4px 0; transition: width .4s ease; }
+.barValue { text-align: right; font-weight: 700; color: var(--chocolate); font-variant-numeric: tabular-nums; }
+.note { color: var(--gray-400); font-size: 12px; margin: 12px 0 0; }
+
+.dayGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+@media (max-width: 720px) { .dayGrid { grid-template-columns: 1fr; } }
+.dayHead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.dayTitle { font-size: 13px; color: var(--gray-500); font-weight: 600; }
+.dayReadout { font-weight: 700; color: var(--chocolate); font-variant-numeric: tabular-nums; }
+.columns { height: 120px; display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--gray-200); }
+.colHit { flex: 1; height: 100%; display: flex; align-items: flex-end; cursor: default; min-width: 0; }
+.col { width: 100%; min-height: 1px; background: color-mix(in srgb, var(--rose) 70%, transparent); border-radius: 4px 4px 0 0; }
+.colOn { background: var(--rose); }
+.axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--gray-400); margin-top: 4px; }
+
+.popular { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+@media (max-width: 900px) { .popular { grid-template-columns: 1fr; } }
+.popTitle { font-size: 13px; color: var(--gray-500); font-weight: 600; margin: 0 0 6px; }

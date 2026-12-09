@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { orderAPI } from '../../utils/api';
+import { orderAPI, trackUrl } from '../../utils/api';
+import { useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { useLang } from '../../i18n';
 import Icon from '../Icon';
@@ -8,7 +9,8 @@ import styles from './DashOrders.module.css';
 const STATUS_NEXT = {
   new: 'accepted',
   accepted: 'in_progress',
-  in_progress: 'completed',
+  in_progress: 'ready',
+  ready: 'completed',
 };
 
 function fmtDateTime(d) {
@@ -33,8 +35,14 @@ function OrderDetailModal({ order, onClose, onStatusChange }) {
   const nextStatus = STATUS_NEXT[order.status];
 
   const STATUS_LABELS = {
-    new: ST.new, accepted: ST.accepted, in_progress: ST.in_progress,
+    new: ST.new, accepted: ST.accepted, in_progress: ST.in_progress, ready: ST.ready,
     completed: ST.completed, cancelled: ST.cancelled,
+  };
+  const isDelivery = order.fulfillment === 'delivery';
+
+  const copyLink = async () => {
+    const link = trackUrl(order.tracking_token);
+    try { await navigator.clipboard.writeText(link); toast.success(OR.linkCopied); } catch { window.prompt(OR.trackLink, link); }
   };
 
   const handleAdvance = async () => {
@@ -104,7 +112,11 @@ function OrderDetailModal({ order, onClose, onStatusChange }) {
             <div className={styles.modalRow}><span>{OR.received}</span><strong>{fmtDateTime(order.created_at)}</strong></div>
             <div className={styles.modalRow}>
               <span>{OR.date}</span>
-              <strong>{fmtDate(order.delivery_date)}{order.delivery_time ? ` ${order.delivery_time}` : ''}</strong>
+              <strong>{fmtDate(order.delivery_date)}{order.delivery_time ? ` ${String(order.delivery_time).slice(0, 5)}` : ''}</strong>
+            </div>
+            <div className={styles.modalRow}>
+              <span>{isDelivery ? OR.delivery : OR.pickup}</span>
+              <strong>{isDelivery ? order.delivery_address : '—'}</strong>
             </div>
             {order.comment && (
               <div className={styles.modalRow}><span>{OR.note}</span><strong>{order.comment}</strong></div>
@@ -115,9 +127,24 @@ function OrderDetailModal({ order, onClose, onStatusChange }) {
             <span>{t.common.total}</span>
             <span className={styles.modalPrice}>{parseFloat(order.total_price).toFixed(2)} TMT</span>
           </div>
+          {Number(order.delivery_fee) > 0 && (
+            <div className={styles.modalRow}><span>{OR.deliveryFee}</span><strong>{Number(order.delivery_fee).toFixed(2)} TMT</strong></div>
+          )}
+          {order.tracking_token && (
+            <div className={styles.linkRow}>
+              <span>{OR.trackLink}</span>
+              <div className={styles.linkActions}>
+                <a href={trackUrl(order.tracking_token)} target="_blank" rel="noreferrer" className={styles.trackLink}>/order/…{order.tracking_token.slice(-4)}</a>
+                <button type="button" className="btn btn-outline btn-sm" onClick={copyLink}>{OR.copyTrack}</button>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className={styles.modalFooter}>
+          <a className="btn btn-outline btn-sm" href={`/print/order/${order.id}`} target="_blank" rel="noreferrer">
+            <Icon name="box" size={16} /> {OR.card}
+          </a>
           {order.status !== 'completed' && order.status !== 'cancelled' && (
             <button className="btn btn-outline btn-sm" onClick={handleCancel} disabled={updating}>
               {OR.cancelOrder}
@@ -150,15 +177,25 @@ export default function DashOrders() {
   const limit = 20;
 
   const STATUS_LABELS = {
-    new: ST.new, accepted: ST.accepted, in_progress: ST.in_progress,
+    new: ST.new, accepted: ST.accepted, in_progress: ST.in_progress, ready: ST.ready,
     completed: ST.completed, cancelled: ST.cancelled,
   };
+
+  // A link from a Telegram notification opens that order straight away.
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    const open = Number(params.get('open'));
+    if (!open) return;
+    orderAPI.getOne(open).then((r) => setSelectedOrder(r.data)).catch(() => {});
+    setParams({}, { replace: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const STATUSES = [
     { value: '',            label: OR.filterAll },
     { value: 'new',         label: OR.filterNew },
     { value: 'accepted',    label: OR.filterAccepted },
     { value: 'in_progress', label: OR.filterInProgress },
+    { value: 'ready',       label: OR.filterReady },
     { value: 'completed',   label: OR.filterCompleted },
     { value: 'cancelled',   label: OR.filterCancelled },
   ];
