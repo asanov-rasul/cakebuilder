@@ -138,7 +138,14 @@ and the frontend build on every push and pull request.
   Start Command `npm start` (migrates, then starts). Back up the database
   before deploying a version that adds migrations. `JWT_SECRET` must be 32+
   random characters in production, otherwise the API refuses to start. Set
-  `JWT_SECRET`, `DATABASE_URL`, `CORS_ORIGINS`, `TRUST_PROXY`.
+  `JWT_SECRET`, `DATABASE_URL`, `CORS_ORIGINS`, `TRUST_PROXY`,
+  `PUBLIC_APP_URL` (the frontend address, used in links sent to owners) and
+  `APP_TIMEZONE`. Optional: `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME`
+  for new-order messages. The bot polls Telegram, so run exactly one API
+  instance, in a region where Telegram is reachable.
+- **Database (Supabase):** use the **Session pooler** connection string
+  (Project → Connect), not the direct one: the direct host is IPv6-only and
+  Render cannot reach it. The API applies migrations itself on start.
 - **Frontend (Vercel):** the project's Root Directory must be `frontend`.
   `frontend/vercel.json` sets the Vite build, the SPA fallback and security
   headers (CSP). If the API is on a fixed domain, narrow `connect-src` in the
