@@ -7,6 +7,7 @@
   align-items: start;
   --viewer-h: clamp(420px, calc(100vh - 190px), 720px);
 }
+@supports (height: 1svh) { .wrap { --viewer-h: clamp(420px, calc(100svh - 190px), 720px); } }
 
 /* 3D stage */
 .stage { position: sticky; top: 20px; }
@@ -107,6 +108,9 @@
 
 @media (max-width: 860px) {
   .wrap { grid-template-columns: 1fr; gap: 14px; --viewer-h: max(240px, 40vh); padding-bottom: 84px; }
+  /* svh ignores the address bar sliding in and out while scrolling, so the
+     stage keeps its height (vh changes with it in some in-app browsers). */
+  @supports (height: 1svh) { .wrap { --viewer-h: max(240px, 40svh); } }
   .stage {
     top: 0; z-index: 6;
     margin: 0 -16px; padding: 8px 16px 10px;

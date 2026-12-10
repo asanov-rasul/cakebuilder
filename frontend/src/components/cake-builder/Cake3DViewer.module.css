@@ -57,8 +57,11 @@
 
 
 /* "Cut view" toggle: shows the filling inside. */
-.cutBtn {
+.tools {
   position: absolute; top: 12px; right: 12px; z-index: 2;
+  display: flex; gap: 8px;
+}
+.cutBtn {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 7px 12px 7px 10px; border-radius: var(--radius-full);
   font: 600 12px/1 var(--font-body); color: var(--chocolate);

@@ -117,6 +117,7 @@ const en = {
     preview3d: '3D Preview',
     dragRotate: 'Drag to rotate',
     cutView: 'Cut view',
+    topView: 'From above',
     no3d: '3D preview is not available on this device. You can still place your order.',
     included: 'Included',
     from: 'from',

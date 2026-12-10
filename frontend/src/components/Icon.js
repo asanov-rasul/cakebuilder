@@ -54,6 +54,14 @@ const PATHS = {
       <path d="M15.5 6.5c0-1.2.8-2 2-2" />
     </>
   ),
+  // A cake seen from above: plate, cake, candle.
+  top: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1.2" />
+    </>
+  ),
   rotate: (
     <>
       <path d="M20 12a8 8 0 0 1-14.2 5" />

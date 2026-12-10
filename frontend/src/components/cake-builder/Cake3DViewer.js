@@ -14,6 +14,7 @@ const FOV = 38;
 const ELEV_DEFAULT = THREE.MathUtils.degToRad(30);
 const ELEV_MIN = THREE.MathUtils.degToRad(8);
 const ELEV_MAX = THREE.MathUtils.degToRad(68);
+const ELEV_TOP = ELEV_MAX; // the "from above" button
 const FILLING_STEP = 3;
 const CUT_VIEW = -0.5; // cake turn that shows the cut to the camera
 
@@ -54,6 +55,11 @@ export default function Cake3DViewer() {
   const prevSel = useRef(null);
   const [contextLost, setContextLost] = useState(false);
   const [cutChoice, setCutChoice] = useState(null); // null = automatic
+  // Phones cannot tilt by dragging (vertical swipes scroll the page), so a
+  // button switches between the usual angle and a look from above.
+  const [topView, setTopView] = useState(false);
+  const topRef = useRef(topView);
+  topRef.current = topView;
   const { t } = useLang();
   const B = t.builder;
 
@@ -87,6 +93,8 @@ export default function Cake3DViewer() {
     }, 150);
     return () => clearTimeout(id);
   }, [cakeText]);
+
+  useEffect(() => { viewRef.current?.setTop(topView); }, [topView]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -165,7 +173,9 @@ export default function Cake3DViewer() {
     const IDLE_SPEED = reduceMotion ? 0 : 0.22;
     let dragging = false, pointerType = 'mouse', lastX = 0, lastY = 0, lastT = 0;
     let rot = -0.5, vel = IDLE_SPEED, idleSince = 0;
-    let elev = ELEV_DEFAULT, elevTarget = ELEV_DEFAULT;
+    // `home` is the angle the camera drifts back to after a drag.
+    let home = topRef.current ? ELEV_TOP : ELEV_DEFAULT;
+    let elev = home, elevTarget = home;
 
     // Assembly: parts drop onto the stand one after another.
     let assembly = null;
@@ -293,6 +303,7 @@ export default function Cake3DViewer() {
 
     const view = {
       model: null,
+      setTop(on) { home = on ? ELEV_TOP : ELEV_DEFAULT; elevTarget = home; },
       setModel(model, prev, sel) {
         if (pending) retire(pending); // a newer choice replaces it
         pending = model;
@@ -333,17 +344,18 @@ export default function Cake3DViewer() {
     let time = 0, prev = performance.now(), visible = true, frame, lastDraw = 0;
     const pos = new THREE.Vector3();
 
-    const animate = (now = performance.now()) => {
-      frame = requestAnimationFrame(animate);
-      if (!visible || !ready) { prev = now; return; } // off-screen or compiling: skip the work
+    // `force`: draw now whatever the frame pacing says (after a resize,
+    // which clears the canvas: left alone it would flash empty).
+    const draw = (now, force = false) => {
+      if (!ready || (!visible && !force)) { prev = now; return; } // compiling or off-screen: skip the work
       // Only the slow idle spin is going on: 30 frames a second are enough
       // and halve the work (and the battery drain).
       const calm = !dragging && !assembly && !cutting && Math.abs(vel) <= IDLE_SPEED + 0.01
         && Math.abs(elevTarget - elev) < 0.002 && (!intro || now - intro > 1600);
-      if (calm && now - lastDraw < 30) return;
+      if (calm && !force && now - lastDraw < 30) return;
       lastDraw = now;
       const frameMs = now - prev;
-      const dt = Math.min(0.05, frameMs / 1000);
+      const dt = Math.min(0.05, Math.max(0, frameMs / 1000)); // a forced draw can run ahead of the next rAF time
       prev = now;
       time += dt;
       const m = view.model;
@@ -358,7 +370,7 @@ export default function Cake3DViewer() {
         const target = now - idleSince > 1500 ? IDLE_SPEED : 0;
         vel += (target - vel) * (1 - Math.exp(-dt * 2.2));
         rot += vel * dt;
-        if (now - idleSince > 2500) elevTarget += (ELEV_DEFAULT - elevTarget) * (1 - Math.exp(-dt * 1.5));
+        if (now - idleSince > 2500) elevTarget += (home - elevTarget) * (1 - Math.exp(-dt * 1.5));
       }
       elev += (elevTarget - elev) * (1 - Math.exp(-dt * 8));
 
@@ -390,11 +402,15 @@ export default function Cake3DViewer() {
         fx.render(dt);
         // Calm frames are drawn every other refresh on purpose, so they are
         // judged against a 30 fps budget instead of 60.
-        if (p >= 1) fx.track(frameMs / (calm ? 40 : 24), now);
+        if (p >= 1 && !force) fx.track(frameMs / (calm ? 40 : 24), now);
       } else {
         renderer.render(scene, camera);
       }
       flushRetired();
+    };
+    const animate = (now = performance.now()) => {
+      frame = requestAnimationFrame(animate);
+      draw(now);
     };
     animate();
 
@@ -435,14 +451,20 @@ export default function Cake3DViewer() {
     canvas.addEventListener('pointercancel', onUp);
     host.addEventListener('keydown', onKey);
 
+    // Resizing clears the canvas, so the new size is drawn at once, before
+    // the browser paints; otherwise it shows empty for a frame (the blink
+    // phones had while scrolling, when the address bar changes the height).
+    let sizeW = W, sizeH = H;
     const ro = new ResizeObserver(() => {
       const w = host.clientWidth, h = host.clientHeight;
-      if (!w || !h) return;
+      if (!w || !h || (w === sizeW && h === sizeH)) return;
+      sizeW = w; sizeH = h;
       renderer.setSize(w, h, false);
       fx?.setSize(w, h);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       fitCamera(camera, view.model.bounds);
+      draw(performance.now(), true);
     });
     ro.observe(host);
     const io = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; });
@@ -487,17 +509,28 @@ export default function Cake3DViewer() {
         aria-label={`${B.preview3d}. ${B.dragRotate}`}
         tabIndex={0}
       />
-      {filling && (
+      <div className={styles.tools}>
         <button
           type="button"
-          className={`${styles.cutBtn} ${cut ? styles.cutOn : ''}`}
-          aria-pressed={cut}
-          onClick={() => setCutChoice(!cut)}
+          className={`${styles.cutBtn} ${topView ? styles.cutOn : ''}`}
+          aria-pressed={topView}
+          onClick={() => setTopView(!topView)}
         >
-          <Icon name="slice" size={18} />
-          <span>{B.cutView}</span>
+          <Icon name="top" size={18} />
+          <span>{B.topView}</span>
         </button>
-      )}
+        {filling && (
+          <button
+            type="button"
+            className={`${styles.cutBtn} ${cut ? styles.cutOn : ''}`}
+            aria-pressed={cut}
+            onClick={() => setCutChoice(!cut)}
+          >
+            <Icon name="slice" size={18} />
+            <span>{B.cutView}</span>
+          </button>
+        )}
+      </div>
       <div className={styles.hint} aria-hidden="true">
         <Icon name="rotate" size={14} /> {B.dragRotate}
       </div>
