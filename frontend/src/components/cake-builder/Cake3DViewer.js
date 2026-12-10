@@ -103,7 +103,9 @@ export default function Cake3DViewer() {
     canvas.className = styles.canvas;
     host.appendChild(canvas);
     const W = host.clientWidth || 400, H = host.clientHeight || 340;
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
+    // 1.5 looks the same as 2 on a retina screen with antialiasing, and draws
+    // 44 % fewer pixels in every pass.
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
     renderer.setSize(W, H, false);
     renderer.setPixelRatio(pixelRatio);
     renderer.shadowMap.enabled = true;
@@ -124,11 +126,13 @@ export default function Cake3DViewer() {
     const key = new THREE.DirectionalLight(0xfff0dc, 2.2);
     key.position.set(1.6, 4.4, 2.4);
     key.castShadow = true;
-    const shadowSize = coarse ? 1024 : 2048;
-    key.shadow.mapSize.set(shadowSize, shadowSize);
+    // The shadow is redrawn every frame (the cake turns). 1024 with a 4.5
+    // texel blur gives the same softness as 2048 with 9, at a quarter of the
+    // cost; the blur's sample count matters as much as the map size.
+    key.shadow.mapSize.set(1024, 1024);
     Object.assign(key.shadow.camera, { near: 0.5, far: 10, left: -2.3, right: 2.3, top: 2.3, bottom: -2.3 });
     if (coarse) { key.shadow.bias = -0.0005; key.shadow.normalBias = 0.012; }
-    else { key.shadow.radius = 9; key.shadow.blurSamples = 20; key.shadow.bias = -0.0002; }
+    else { key.shadow.radius = 4.5; key.shadow.blurSamples = 10; key.shadow.bias = -0.0002; }
     scene.add(key);
     const rim = new THREE.DirectionalLight(0xdbe6ff, 1.0);
     rim.position.set(-2.4, 2.2, -2.8);
@@ -252,19 +256,57 @@ export default function Cake3DViewer() {
       fitCamera(camera, model.bounds);
     };
 
+    // Shaders are compiled before a model is shown, in the background where
+    // the browser can (KHR_parallel_shader_compile): the old cake stays on
+    // screen meanwhile instead of the page freezing. A model is disposed only
+    // after the next frame is drawn without it: disposing first would drop
+    // the compiled programs its successor shares, and compile them again.
+    // (Not renderer.compileAsync: in r160 it throws when a material is
+    // disposed while it waits, which happens when choices change quickly.)
+    const prepare = (objects) => {
+      const mats = new Set();
+      try {
+        objects.forEach((o) => renderer.compile(o, camera, scene)?.forEach((m) => mats.add(m)));
+      } catch { return Promise.resolve(); }
+      const parallel = renderer.extensions.has('KHR_parallel_shader_compile');
+      return new Promise((resolve) => {
+        const check = () => {
+          if (disposed || !parallel) { resolve(); return; }
+          for (const m of mats) {
+            const program = renderer.properties.get(m).currentProgram;
+            if (!program || program.isReady()) mats.delete(m);
+          }
+          if (mats.size) setTimeout(check, 10); else resolve();
+        };
+        check();
+      });
+    };
+    const disposeQueue = [];
+    const retire = (model) => { if (model) disposeQueue.push(model); };
+    const flushRetired = () => {
+      while (disposeQueue.length) {
+        const m = disposeQueue.pop();
+        disposeObject(m.group); disposeObject(m.plate);
+      }
+    };
+    let pending = null; // the newest model still compiling
+
     const view = {
       model: null,
       setModel(model, prev, sel) {
-        const old = view.model;
-        cutting = null; // its knife goes with the old model
-        if (old) {
-          scene.remove(old.group, old.plate);
-          disposeObject(old.group); disposeObject(old.plate);
-        }
-        view.model = model;
-        placeModel(model);
-        if (prev && !prev.cut && sel.cut) startCut(model);
-        startAssembly(rolesFor(prev, sel));
+        if (pending) retire(pending); // a newer choice replaces it
+        pending = model;
+        prepare([model.group, model.plate]).then(() => {
+          if (pending !== model || disposed) return;
+          pending = null;
+          const old = view.model;
+          cutting = null; // its knife goes with the old model
+          if (old) { scene.remove(old.group, old.plate); retire(old); }
+          view.model = model;
+          placeModel(model);
+          if (prev && !prev.cut && sel.cut) startCut(model);
+          startAssembly(rolesFor(prev, sel));
+        });
       },
     };
     viewRef.current = view;
@@ -277,17 +319,29 @@ export default function Cake3DViewer() {
     view.model = buildCakeModel({ ...first, hasText: st.cakeText.trim().length > 0 });
     prevSel.current = first;
     placeModel(view.model);
-    startAssembly(null);
 
     // Rotation with inertia (a flick keeps it spinning), a slow idle spin,
-    // mouse tilt, and a camera that flies in on first show.
-    const intro = reduceMotion ? 0 : performance.now();
-    let time = 0, prev = performance.now(), visible = true, frame;
+    // mouse tilt, and a camera that flies in on first show. Nothing is drawn
+    // until the shaders are ready, so the first frame does not block the page.
+    let intro = 0, ready = false, disposed = false;
+    prepare([scene]).then(() => {
+      if (disposed) return;
+      ready = true;
+      intro = reduceMotion ? 0 : performance.now();
+      startAssembly(null);
+    });
+    let time = 0, prev = performance.now(), visible = true, frame, lastDraw = 0;
     const pos = new THREE.Vector3();
 
     const animate = (now = performance.now()) => {
       frame = requestAnimationFrame(animate);
-      if (!visible) { prev = now; return; } // off-screen: skip the work
+      if (!visible || !ready) { prev = now; return; } // off-screen or compiling: skip the work
+      // Only the slow idle spin is going on: 30 frames a second are enough
+      // and halve the work (and the battery drain).
+      const calm = !dragging && !assembly && !cutting && Math.abs(vel) <= IDLE_SPEED + 0.01
+        && Math.abs(elevTarget - elev) < 0.002 && (!intro || now - intro > 1600);
+      if (calm && now - lastDraw < 30) return;
+      lastDraw = now;
       const frameMs = now - prev;
       const dt = Math.min(0.05, frameMs / 1000);
       prev = now;
@@ -333,12 +387,14 @@ export default function Cake3DViewer() {
       camera.lookAt(tgt);
 
       if (fx?.enabled) {
-        fx.focusOn(d);
         fx.render(dt);
-        if (p >= 1) fx.track(frameMs, now);
+        // Calm frames are drawn every other refresh on purpose, so they are
+        // judged against a 30 fps budget instead of 60.
+        if (p >= 1) fx.track(frameMs / (calm ? 40 : 24), now);
       } else {
         renderer.render(scene, camera);
       }
+      flushRetired();
     };
     animate();
 
@@ -396,7 +452,10 @@ export default function Cake3DViewer() {
     canvas.addEventListener('webglcontextlost', onContextLost);
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(frame);
+      if (pending) retire(pending);
+      flushRetired();
       ro.disconnect();
       io.disconnect();
       themeObserver.disconnect();
