@@ -11,6 +11,17 @@ test('telegram order message escapes customer input', () => {
   }, { dashboardUrl: 'https://x.test/dashboard/orders?open=1' });
   assert.match(text, /&lt;b&gt;Ann&lt;\/b&gt;/);
   assert.match(text, /A &amp; B/);
-  assert.match(text, /2026-12-20 15:00/);
+  assert.match(text, /20 декабря 2026, вс 15:00/);
   assert.match(text, /href="https:\/\/x\.test\/dashboard\/orders\?open=1"/);
+});
+
+test('telegram order message formats a DATE column the way pg returns it', () => {
+  // node-postgres turns a DATE into a Date at local midnight.
+  const text = orderMessage({
+    order_number: 'CB-BBBB3333', customer_name: 'Ann', customer_phone: '1',
+    delivery_date: new Date(2026, 11, 11), fulfillment: 'pickup',
+    cake_config: {}, total_price: '82',
+  });
+  assert.match(text, /📅 11 декабря 2026, пт · самовывоз/);
+  assert.doesNotMatch(text, /Fri|GMT/);
 });

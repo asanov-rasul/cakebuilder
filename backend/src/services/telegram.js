@@ -29,6 +29,27 @@ async function api(method, body, { signal } = {}) {
 const escapeHtml = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const money = (n) => `${Number(n || 0).toFixed(2)} TMT`;
 
+const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+  'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const WEEKDAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+
+// "11 декабря 2026, пт". pg returns a DATE column as a Date at local
+// midnight, so its local parts are the stored day; a "YYYY-MM-DD" string
+// works too.
+function formatDay(value) {
+  if (!value) return '—';
+  let y, m, d;
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return '—';
+    [y, m, d] = [value.getFullYear(), value.getMonth(), value.getDate()];
+  } else {
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));
+    if (!match) return String(value);
+    [y, m, d] = [Number(match[1]), Number(match[2]) - 1, Number(match[3])];
+  }
+  return `${d} ${MONTHS[m]} ${y}, ${WEEKDAYS[new Date(y, m, d).getDay()]}`;
+}
+
 // Plain summary of an order, in Russian (the owners' working language).
 function orderMessage(order, { dashboardUrl } = {}) {
   const c = order.cake_config || {};
@@ -36,7 +57,7 @@ function orderMessage(order, { dashboardUrl } = {}) {
     `🎂 <b>Новый заказ #${escapeHtml(order.order_number)}</b>`,
     '',
     `👤 ${escapeHtml(order.customer_name)}, ${escapeHtml(order.customer_phone)}`,
-    `📅 ${escapeHtml(order.delivery_date ? String(order.delivery_date).slice(0, 10) : '—')}${order.delivery_time ? ` ${escapeHtml(String(order.delivery_time).slice(0, 5))}` : ''}`
+    `📅 ${escapeHtml(formatDay(order.delivery_date))}${order.delivery_time ? ` ${escapeHtml(String(order.delivery_time).slice(0, 5))}` : ''}`
       + (order.fulfillment === 'delivery' ? ` · доставка: ${escapeHtml(order.delivery_address)}` : ' · самовывоз'),
     '',
     [c.shape, c.size_kg && `${c.size_kg} кг`, c.filling, c.cream].filter(Boolean).map(escapeHtml).join(' · '),
