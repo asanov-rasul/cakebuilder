@@ -56,12 +56,6 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className={styles.demoBox}>
-            <p className={styles.demoTitle}>{A.demoTitle}</p>
-            <div className={styles.demoRow}><span>Admin</span><code>admin@cakebuilder.com / admin123</code></div>
-            <div className={styles.demoRow}><span>Shop</span><code>owner@sweetcake.com / demo123</code></div>
-          </div>
-
           <p className={styles.switchLink}>
             {A.noAccount} <Link to="/register">{A.createFree}</Link>
           </p>
